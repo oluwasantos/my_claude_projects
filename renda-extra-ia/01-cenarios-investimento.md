@@ -2,10 +2,10 @@
 
 Câmbio usado: **R$ 5,50 por US$** ⚠️. Legenda: ✅ confirmado / ⚠️ estimativa / ❓ não achei. Contas refeitas em 30/11/2026.
 
-## Metas
-- **Fase de teste:** US$ 100/semana líquidos = R$ 550/semana ≈ US$ 433/mês.
-- **Depois:** US$ 1.000/mês líquidos.
-- **Imposto:** se você já tem outra renda tributável acima de R$ 5 mil/mês, a meta bruta é ~40% maior (carnê-leão de 27,5% na margem). Ver o relatório principal.
+## Meta (ajustada em 30/11/2026)
+- **Meta única do projeto:** **R$ 1.000/mês antes do IR** ≈ US$ 182/mês ≈ R$ 231/semana. Substitui as metas antigas de US$ 100/semana e US$ 1.000/mês.
+- **Imposto:** você já tem renda tributável acima de R$ 5 mil/mês, então a renda extra paga **27,5% na margem** no carnê-leão ⚠️. Dos R$ 1.000, sobram **~R$ 725**. Confirmar com contador.
+- **Semanas:** de segunda a domingo. A semana 1 vai de seg 07/12 a dom 13/12/2026.
 
 ## Ferramenta de nicho (motor)
 Premissa: assinatura de US$ 29/mês, venda pelo Gumroad (12,9% + US$ 0,80), US$ 0,50 de API por usuário: **US$ 23,96 líquidos por cliente por mês** ⚠️. Custo fixo de US$ 50/mês.
@@ -13,27 +13,29 @@ Premissa: assinatura de US$ 29/mês, venda pelo Gumroad (12,9% + US$ 0,80), US$ 
 | Meta | Clientes pagantes |
 |---|---|
 | Pagar R$ 38/semana de custo (~US$ 30/mês) | 2 |
-| US$ 100/semana (US$ 433 + 50 fixos) | **21** (20,2 arredondado para cima) |
-| US$ 1.000/mês (US$ 1.000 + 50 fixos) | **44** (43,8) |
+| **R$ 1.000/mês** (US$ 182 + 50 fixos) | **10** (9,7 arredondado para cima) |
 
-| Trajetória (só orgânico) ⚠️ | Mês 3 | Mês 6 | Mês 9 | Mês 12 | Chega a US$ 100/semana |
-|---|---|---|---|---|---|
-| Pessimista (+1/mês) | 1 | 4 | 7 | 10 | não; encerra na semana 12 |
-| Base (+2/mês) | 3 | 9 | 15 | 21 | ~mês 12 |
-| Otimista (+6/mês) | 8 | 26 | 44 | 62 | ~mês 5 |
+| Trajetória (só orgânico) ⚠️ | Mês 3 | Mês 4 | Mês 6 | Mês 7 | Mês 12 | Chega a 10 clientes |
+|---|---|---|---|---|---|---|
+| Pessimista (+1/mês depois do mês 3) | 1 | 2 | 4 | 5 | 10 | ~mês 12 |
+| Base (+2/mês) | 3 | 5 | 9 | 11 | 21 | ~mês 7 |
+| Otimista (+6/mês) | 8 | 14 | 26 | 32 | 62 | ~mês 4 |
 
-Chance estimada de uma tentativa chegar a US$ 1k/mês em 12 meses: **10–25%** ⚠️.
+Chega a R$ 1.000/mês em 12 semanas? Não ⚠️. Dentro do ano, sim, no cenário base. A chance por tentativa não foi recalculada para a meta menor; a referência da pesquisa (10–25% para US$ 1k/mês) é um piso conservador.
 
 ## Afiliado com tráfego pago (laboratório)
-Lucro = verba × (ROAS − 1). Premissa: comissão efetiva de R$ 79,42 por venda (produto de R$ 197, já descontados taxa e 10% de reembolso) ⚠️.
+Lucro = verba × (ROAS − 1). Premissa: comissão efetiva de R$ 79,42 por venda (produto de R$ 197, já descontados taxa e 10% de reembolso) ⚠️. A meta pede **R$ 231/semana de lucro**.
 
-| Verba semanal | ROAS necessário para R$ 550/semana de lucro |
+| Verba semanal | ROAS necessário para R$ 231/semana |
 |---|---|
-| R$ 100 | 6,5 |
-| R$ 250 | 3,2 |
-| R$ 1.100 | 1,5 (≈ 21 vendas/semana; capital de giro de R$ 4,4–5,5 mil) |
+| R$ 100 | 3,31 |
+| R$ 200 | 2,15 |
+| R$ 250 | 1,92 |
+| R$ 462 | 1,5 (≈ 8,7 vendas/semana) |
 
-As fontes tratam ROAS 1,5 como ponto de partida e 2 como raro ⚠️. Para US$ 1.000/mês com ROAS 1,5, a verba seria de ~R$ 2.540/semana.
+As fontes tratam ROAS 1,5 como ponto de partida e 2 como raro ⚠️. Dentro do teto de R$ 250, a meta pede ROAS ~1,9: difícil, mas não impossível.
+
+**Imposto no lab:** se o anúncio não for dedutível ❓, o IR incide sobre a comissão bruta. A ROAS 1,92 com R$ 250/semana, a comissão fica em ~R$ 2.080/mês, e 27,5% dela são ~R$ 572: mais da metade do lucro de R$ 1.000. **Perguntar ao contador antes da semana 10 é obrigatório.**
 
 **Regras do laboratório:**
 - só testar se o CPC estimado for no máximo a comissão ÷ 50;

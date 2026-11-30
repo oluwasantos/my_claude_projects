@@ -1,8 +1,8 @@
 # Renda extra online com IA
 
 Fonte de renda online operada quase toda pelo Claude.
-- **Meta inicial:** US$ 100/semana líquidos.
-- **Meta depois:** US$ 1.000/mês.
+- **Meta (ajustada em 30/11/2026):** **R$ 1.000/mês antes do IR** (~10 assinantes da ferramenta). Com renda tributável acima de R$ 5 mil/mês, sobram ~R$ 725 depois do carnê-leão (27,5%) ⚠️.
+- **Semanas:** de segunda a domingo; a semana 1 vai de 07/12 a 13/12.
 
 **Restrições:**
 - sem rosto, sem voz e **nada de contato 1:1 com cliente**;
@@ -28,7 +28,8 @@ Legenda: ✅ confirmado / ⚠️ estimativa / ❓ não achei. Informação fisca
   - ofertas globais (ClickBank etc.);
   - grupos de ofertas da Shopee;
   - serviços (exigem contato 1:1).
-- **Expectativa:** nenhum modelo chega a US$ 100/semana em 12 semanas dentro da verba ⚠️. As 12 primeiras semanas validam; US$ 100/semana é meta de mês 5–12.
+- **Expectativa:** nenhum modelo chega a R$ 1.000/mês em 12 semanas dentro da verba ⚠️. As 12 primeiras semanas validam. Na ferramenta, a meta chega por volta do mês 4 (otimista), do mês 7 (base) ou do mês 12 (pessimista). No lab, pede ROAS ~1,9 a R$ 250/semana.
+- **Histórico:** os relatórios em `pesquisa/` foram escritos com as metas antigas (US$ 100/semana e US$ 1.000/mês); as contas vigentes estão em `01-cenarios-investimento.md`.
 
 ## Arquivos
 - `pesquisa/Renda extra online com IA.md`: relatório principal (todos os modelos, cenários, Brasil, dropshipping)
@@ -56,7 +57,9 @@ Legenda: ✅ confirmado / ⚠️ estimativa / ❓ não achei. Informação fisca
 | Semana 8 (31/01) | ferramenta: ≥ 1 pagante e conversão ≥ 1%; lab: ≥ 1 oferta com venda | ferramenta: rever oferta; lab: cair para R$ 100/semana |
 | Semana 10 (14/02) | lab: 10+ vendas a ROAS ≥ 1,5 e anúncio dedutível segundo o contador | lab encerra; a verba vai para a ferramenta |
 | Semana 12 (28/02) | ferramenta com ≥ 3 pagantes | tentativa 2 em outro nicho |
-| Mês 6 / Mês 12 | ≥ 9 / ≥ 21 clientes | reavaliar |
+| Mês 4 | ≥ 5 clientes (trilha base) | rever canal e oferta |
+| Mês 6 / Mês 7 | ≥ 9 / **≥ 10 clientes = meta** | reavaliar |
+| Mês 12 | manter ≥ 10 clientes | abaixo de 5: encerrar |
 
 ## Modelo e esforço do Claude por etapa
 - **Etapas 1–4:** Opus 5.5 com esforço high; xhigh no código de cobrança, limites e segredos.
