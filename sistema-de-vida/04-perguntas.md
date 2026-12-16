@@ -21,7 +21,8 @@
   - *Resposta (16/11):* normalmente acorda mais tarde → começa a rotina tarde → trabalho e pendências pessoais (passagem para BH, compras e planejamento de viagens) vão até o fim do dia. Também saídas sociais: quarta 11/11 com amigos do basquete; quinta 12/11 com a amiga (conversa que aliviou o estresse). Menciona pensar em voltar a jogar basquete (sem decisão).
 - [x] B2. Qual foi o maior período em que você treinou com regularidade? O que tornava fácil?
   - *Resposta (17/11):* início de junho até começo de agosto. Facilitadores: (1) comida pronta/disponível em casa (compras semanais, sacolão, whey; na casa dos avós da namorada, 10/jul–início de ago, quase zero esforço) — também o que mais atrapalhava quando faltava; (2) treino e dieta prontos (programa comprado online, confiou no plano); (3) meta de 3 treinos/semana em qualquer dia (3/7, ideal seg/qua/sex, mas flexível), para construir o hábito; (4) acompanhar progressão de carga motiva durante o treino.
-- [ ] B3. Em um dia comum, quando você come pior? (Horário, lugar, emoção.)
+- [x] B3. Em um dia comum, quando você come pior? (Horário, lugar, emoção.)
+  - *Resposta (16/12):* fim do dia, em casa (mercadinho dentro do condomínio e Oxxo perto). Gatilho emocional: ansiedade. Pressão de trabalho → não come; pensamentos negativos → come besteira.
 - [ ] B4. O que as consultas disseram? (Endócrino, nutrologia, psiquiatria, nefrologia.) Há restrição ou orientação que muda o desenho?
 
 ## Bloco C — Valores e identidade (depois, com evidência)
