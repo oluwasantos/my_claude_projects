@@ -40,19 +40,15 @@ export do perfil do LinkedIn (`Profile.pdf`, 14/12/2026), ambos no Google Drive.
 
 **Minha trajetória profissional e interesses**
 
-- Comecei a estagiar no segundo ano da faculdade, em 2018, já na área de analytics.
-- Desde então: estágios em analytics digital na Sapient AG2 (2018–2019) e na ZOLY (2019–2020),
-  estágio de BI e performance digital na Conexa Saúde (2020–2022), Data Analyst na Inventa
-  (2022–2024) e Product Analyst na WeWork (2024–2025).
-- Hoje sou Data Analyst na Power Digital Marketing, uma empresa americana, trabalhando remoto. O
-  foco é análise de dados aplicada a marketing: construo relatórios e modelos de dados com SQL,
-  Looker e Funnel, faço validação e controle de qualidade dos dashboards e trabalho com os times
-  de atendimento para transformar demanda de negócio em solução analítica.
-- Na WeWork atuei mais perto de engenharia de dados, construindo pipelines em Python e SQL com
-  GCP, BigQuery, Snowflake, Microsoft Fabric e Kubeflow. Em experiências anteriores usei Power
-  BI, Tableau e Metabase.
-- Uso ferramentas de IA na rotina de trabalho e estou estudando desenvolvimento e deploy de
-  modelos de IA/ML.
+- Comecei a estagiar no segundo ano da faculdade, em 2018, já em analytics: Sapient AG2
+  (2018–2019), ZOLY (2019–2020) e Conexa Saúde (2020–2022), essa última em BI. Depois fui Data
+  Analyst na Inventa (2022–2024) e Product Analyst na WeWork (2024–2025), onde atuei mais perto
+  de engenharia de dados, com pipelines em Python e SQL no GCP, BigQuery, Snowflake, Microsoft
+  Fabric e Kubeflow. Antes disso, Power BI, Tableau e Metabase.
+- Hoje sou Data Analyst na Power Digital Marketing, empresa americana, trabalhando remoto, com
+  foco em análise de dados de marketing: relatórios e modelos de dados em SQL, Looker e Funnel,
+  além de validação e QA dos dashboards.
+- Uso IA na rotina de trabalho e estudo desenvolvimento e deploy de modelos de IA/ML.
 
 **Meus objetivos**
 
