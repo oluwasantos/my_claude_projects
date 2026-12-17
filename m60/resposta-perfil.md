@@ -16,10 +16,9 @@ export do perfil do LinkedIn (`Profile.pdf`, 14/12/2026), ambos no Google Drive.
 - Venho de uma família de baixa renda. Estudei em escola particular durante toda a educação
   básica e, dos 11 aos 17 anos, numa escola mais exigente academicamente — sem bolsa, o que
   representou um esforço financeiro importante para os meus pais.
-- O esporte ocupou boa parte da minha adolescência. Joguei basquete no Palmeiras de 2009 a 2014,
-  em competições federadas: fui campeão estadual, campeão da liga municipal e do torneio da
-  Grande São Paulo, e bicampeão do Torneio de Mar del Plata, na Argentina. Depois joguei também
-  pela equipe da faculdade.
+- Joguei basquete no Palmeiras de 2009 a 2014, em competições federadas: campeão estadual, da
+  liga municipal e do torneio da Grande São Paulo, e bicampeão do Torneio de Mar del Plata, na
+  Argentina. Depois joguei pela equipe da faculdade.
 - Entre 2016 e 2018 dei aula de inglês na Boutique of Languages.
 - Me formei em Ciência e Tecnologia na Universidade Federal do ABC (UFABC).
 
