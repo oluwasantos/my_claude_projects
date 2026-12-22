@@ -218,7 +218,8 @@ table.dados thead th{color:var(--muted);font-weight:600;font-size:.76rem;text-tr
 .limita li{margin-bottom:4px}
 footer.rodape{margin-top:28px;padding-top:18px;border-top:1px solid var(--line);font-size:.8rem;color:var(--muted)}
 footer.rodape a{color:inherit}
-.selo-teste{font-variant-numeric:tabular-nums}
+.selo-teste{font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;
+  min-height:24px;padding:4px 8px;border-radius:6px;border:1px solid var(--line-forte)}
 .conf{font-size:.72rem;padding:1px 5px;border-radius:4px;border:1px solid var(--line-forte);color:var(--muted);margin-left:4px}
 .desfazer{
   position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:80;
@@ -1528,9 +1529,10 @@ function pintarResultado(){
     const gasto  = resolverGasto(ultimo.eBase);
     partes.push(`Faltam <b>${faltam} anos</b> para chegar aos ${alvo}. O menor ajuste que fecha a conta, escolha um:`);
     const op = [];
-    if(aporte != null && aporte > S.aporteMensal) op.push(`investir <b>${brl(aporte - S.aporteMensal)} a mais por mês</b>`);
-    if(idade != null && idade > S.idadeAposentadoria) op.push(`trabalhar até os <b>${idade.toFixed(1).replace('.',',')}</b>`);
-    if(gasto != null && gasto < S.gastoDiscricionario) op.push(`gastar <b>${brl(S.gastoDiscricionario - gasto)} a menos</b> de lazer por mês`);
+    // só sugerir ajuste que o usuário consiga executar: "investir R$ 0 a mais" não é conselho
+    if(aporte != null && aporte - S.aporteMensal >= 1)        op.push(`investir <b>${brl(aporte - S.aporteMensal)} a mais por mês</b>`);
+    if(idade  != null && idade - S.idadeAposentadoria >= 1/12) op.push(`trabalhar até os <b>${idade.toFixed(1).replace('.',',')}</b>`);
+    if(gasto  != null && S.gastoDiscricionario - gasto >= 1)   op.push(`gastar <b>${brl(S.gastoDiscricionario - gasto)} a menos</b> de lazer por mês`);
     partes.push(op.length ? op.join(' · ') : 'Nenhum ajuste isolado fecha a conta dentro das faixas testadas — é preciso combinar dois.');
   } else {
     partes.push(`<b>O plano fecha.</b> Dentro das premissas que você escolheu, o dinheiro cobre o gasto até os ${alvo}.`);
