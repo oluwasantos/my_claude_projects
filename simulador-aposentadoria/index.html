@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Simulador de aposentadoria e metas de vida</title>
+<meta name="claude:search" content="Simulador de aposentadoria e independência financeira brasileiro: você informa idade, patrimônio, aporte mensal e gasto desejado e a página projeta, em reais de hoje, até que idade o dinheiro dura ou quanto dá para gastar por mês. Acrescenta as metas da vida — viagem, carro, casa financiada, MBA, casamento — na mesma linha do tempo da aposentadoria, e mostra qual delas é adiada quando o dinheiro não alcança. Tem imposto de renda cobrado na realização, INSS com teto, plano de saúde por faixa etária, reserva de emergência, guardrails em reais e três cenários. Visual claro ou escuro, com um gráfico de patrimônio ao longo da vida; parecido com os simuladores de aposentadoria de portais financeiros, mas com as premissas todas abertas.">
 <meta name="description" content="Simulador de independência financeira em reais de hoje, com imposto de renda brasileiro, INSS, plano de saúde por faixa etária e as metas de vida na mesma linha do tempo.">
 <style>
 /* ============================ tema ============================ */
@@ -1876,14 +1877,39 @@ function validar(txt){
   return {ok:true, dados:d};
 }
 
-function exportar(){
-  const blob = new Blob([JSON.stringify(S, null, 2)], {type:'application/json'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'meu-plano.json';
-  a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
-  statusDados('Arquivo gerado. Ele é a cópia de confiança dos seus números — o navegador pode limpar o armazenamento a qualquer momento.');
+/* O visualizador de artifact não deixa a página baixar nada por conta própria: ali o
+   download passa pela API do próprio visualizador. Aberto do disco, o link comum funciona.
+   Se nenhum dos dois servir, sobra copiar o JSON — nunca dizer que salvou sem ter salvo. */
+let baixar = null, baixarPronto = false;
+if(window.claude && typeof window.claude.use === 'function'){
+  window.claude.use('downloads').then(d => { baixar = d; baixarPronto = true; },
+                                      () => { baixarPronto = true; });
+} else baixarPronto = true;
+
+async function exportar(){
+  const texto = JSON.stringify(S, null, 2);
+  const nome = 'meu-plano.json';
+  const guardou = () => statusDados('Arquivo gerado. Ele é a cópia de confiança dos seus números — o navegador pode limpar o armazenamento a qualquer momento.');
+  if(baixar){
+    try { await baixar.save({filename: nome, data: texto}); guardou(); }
+    catch(_) { await copiar(texto); }
+    return;
+  }
+  if(location.protocol === 'file:' || location.protocol === 'http:' || location.protocol === 'https:'){
+    try {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([texto], {type:'application/json'}));
+      a.download = nome; a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+      guardou(); return;
+    } catch(_){}
+  }
+  await copiar(texto);
+}
+async function copiar(texto){
+  try { await navigator.clipboard.writeText(texto);
+        statusDados('Não consegui gerar o arquivo aqui, então copiei o JSON para a área de transferência. Cole num arquivo de texto e guarde.'); }
+  catch(_){ statusDados('Não consegui gerar o arquivo nem copiar. Use "Salvar neste navegador" por ora.'); }
 }
 
 /* ---------- tema ---------- */
@@ -1952,7 +1978,7 @@ function ligarEventos(){
     }
     if(t.id === 'btnSalvar')   return salvar();
     if(t.id === 'btnApagar')   return apagar();
-    if(t.id === 'btnExportar') return exportar();
+    if(t.id === 'btnExportar'){ exportar(); return; }
     if(t.id === 'btnImportar') return document.getElementById('arqImport').click();
     if(t.id === 'btnExemplo'){
       S = structuredClone(EXEMPLO); estresse = null;
@@ -2156,11 +2182,18 @@ function mostrarTestes(){
 /* =========================================================================
    BOOT
    ========================================================================= */
-(function(){
+function iniciar(retomado){
   try { aplicarTema(localStorage.getItem('simap:v1:tema') || 'auto'); } catch(_) { aplicarTema('auto'); }
   montarCampos();
   ligarEventos();
-  carregarSalvo();
+  // uma republicação recarrega a página para quem está com ela aberta: devolver o que
+  // a pessoa tinha digitado, antes de olhar o que está salvo no navegador
+  let retomou = false;
+  if(retomado && retomado.S){
+    const r = validar(JSON.stringify(retomado.S));
+    if(r.ok){ S = r.dados; estresse = retomado.estresse || null; retomou = true; }
+  }
+  if(!retomou) carregarSalvo();
   coerirIdades();
   escreveTudo();
   document.querySelectorAll('[data-modo]').forEach(b => {
@@ -2182,7 +2215,11 @@ function mostrarTestes(){
     `autotestes ${T.filter(t=>t.passou).length}/${T.length}`;
 
   clearTimeout(tDetalhe); tDetalhe = setTimeout(detalharMetas, 160);
-})();
+}
+
+window.claude?.hot?.snapshot?.(() => ({S, estresse}));
+if(window.claude?.hot?.ready) window.claude.hot.ready(d => iniciar(d || {}));
+else iniciar({});
 
 </script>
 </body>
