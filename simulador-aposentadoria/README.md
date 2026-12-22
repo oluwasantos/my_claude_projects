@@ -41,7 +41,7 @@ Nenhum número financeiro de ninguém entra no repositório.
 
 ### Autotestes
 
-`index.html?teste=1` roda 16 casos e mostra aprovado/reprovado na tela. O rodapé exibe o
+`index.html?teste=1` roda 17 casos e mostra aprovado/reprovado na tela. O rodapé exibe o
 placar em toda visita — ele não é um texto fixo, é o resultado de rodar os testes no
 carregamento.
 
@@ -51,14 +51,14 @@ carregamento.
 |---|---|
 | Inflação | Tudo em reais de hoje; Fisher, nunca subtração; `(1+r)^(1/12)`, nunca `r/12` |
 | Retorno líquido | É **saída**, não input. Você informa IPCA, juro real contratado, custódia, taxa de administração e prêmio de prudência — a cascata mostra a conta |
-| Imposto | Cobrado na **realização**: come-cotas em maio e novembro, saque, resgate. Com base de cálculo por carteira |
+| Imposto | Cobrado na **realização**: come-cotas semestral, saque da aposentadoria, saque para pagar meta, prestação que excede o aporte. Todo caminho que tira dinheiro da carteira passa pela mesma função; não sobra nenhum sem imposto |
 | Imposto na aposentadoria | Existe. O saque bruto precisa ser ~12% maior que o gasto desejado |
 | Patrimônio exibido | **Líquido**, com o imposto diferido descontado |
 | Metas de vida | Na mesma linha do tempo, com regra do que acontece quando falta dinheiro: adiar, reduzir ou desistir |
 | Prioridade | Essencial > importante > sonho decide de verdade quem passa na frente |
-| Brasil | INSS com teto e regras de transição, plano de saúde por faixa etária, FGTS, 13º, reserva de emergência separada |
+| Brasil | INSS com aviso de teto e regras de transição, IRPF sobre o benefício, plano de saúde por faixa etária da RN 63, FGTS fora da carteira com o custo de oportunidade calculado, 13º, reserva de emergência separada |
 | Cenários | Três premissas, ditas como três premissas — **não** um intervalo de confiança |
-| Guardrails | Em reais: "corte 10% se cair abaixo de X" |
+| Guardrails | Em reais: "corte 10% se cair abaixo de X". A taxa de retirada é sobre o que sai da **carteira**, líquido do INSS, e sobre o patrimônio **líquido** |
 | Premissas | Todas abertas, editáveis, com a procedência escrita ao lado |
 
 ## O que ela **não** faz
@@ -79,6 +79,9 @@ Todo número de contexto está marcado em `METODOLOGIA.md` com ✅ confirmado, �
 ❓ não achei fonte. O que mais pesa e está em ⚠️/❓:
 
 - Juro real contratado de 7,25% — NTN-B 2055, leilão de 1/dez/2026, fonte secundária ⚠️
+- "46% dos aposentados param antes do que planejaram, 76% deles por motivo fora do próprio
+  controle" — EBRI 2026, **dado americano** ⚠️. O mesmo instituto publica 60% noutra pesquisa,
+  e não há equivalente brasileiro ❓. Aparece na tela como alerta, não como previsão
 - Teto do INSS R$ 8.475,55 — dez/2026; os valores de 2027 saem em janeiro ⚠️
 - Isenção de IRPF de R$ 5.000/mês — Lei 15.270/2025 ⚠️
 - Salto do plano de saúde na faixa dos 59 anos — **um único** ponto de dado, de uma autogestão
@@ -95,4 +98,4 @@ usar isto para decidir algo grande, confira os cinco números acima na fonte.
 
 Versão 1, pronta para uso. Feita a partir de uma pesquisa de seis frentes, de um plano
 revisado por dois críticos adversariais (que derrubaram a primeira versão inteira) e de
-16 autotestes que rodam a cada carregamento.
+17 autotestes que rodam a cada carregamento.

@@ -26,7 +26,10 @@ r_m = (1 + r_a)^(1/12) − 1          ✅ juro composto efetivo
 ```
 
 **Nunca `r_a / 12`.** A diferença não é acadêmica: a referência que motivou esta ferramenta usa
-`r/12` e, no mesmo caso, erra **9,2%** para cima (seção 10).
+`r/12` e, no mesmo caso, projeta **10,1% a mais** que a convenção correta — ou, do outro lado
+da razão, a conta correta dá **9,2% menos** que a dela (seção 10). É o mesmo fato em duas
+bases; a seção 10 mostra as duas, porque confundi-las é exatamente o erro que esta
+ferramenta critica.
 
 Deflação pela relação de Fisher, nunca subtração:
 
@@ -34,8 +37,8 @@ Deflação pela relação de Fisher, nunca subtração:
 r_real = (1 + r_nominal) / (1 + IPCA) − 1       ✅
 ```
 
-Com nominal 11,83% e IPCA 4,5%, Fisher dá 7,02% e a subtração dá 7,33% — 0,31 p.p. que em
-30 anos viram 9% de patrimônio.
+Com nominal 11,86% e IPCA 4,5%, Fisher dá 7,04% e a subtração dá 7,36% — 0,32 p.p. que em
+30 anos viram cerca de 9% de patrimônio.
 
 ---
 
@@ -117,6 +120,13 @@ número do relatório vale a 10% nominal bruto, e cai para perto de 20% nos padr
 > flat seria um erro grave. Todas as alíquotas são editáveis: a unificação já foi tentada
 > duas vezes desde 2023 e pode voltar.
 
+### Um único caminho de saque
+
+Todo caminho que tira dinheiro da carteira — saque da aposentadoria, pagamento de meta,
+prestação que excede o aporte, gasto durante o teste de renda interrompida — passa pela
+**mesma função**, com o mesmo *gross-up* e a mesma baixa proporcional de base. Antes havia
+três guardas de divisor diferentes e um caminho (a prestação) que não cobrava imposto nenhum.
+
 ### Imposto na aposentadoria
 
 Faltava inteiro na primeira versão do plano. No caso-base, cerca de 70% do saldo é ganho
@@ -140,15 +150,17 @@ custo bruto = valor da meta / (1 − alíquota × fração de ganho)
 base       -= custo bruto × (base / saldo)
 ```
 
-A meta só acontece se a carteira cobrir o **bruto**, não o valor de etiqueta. No exemplo
-que vem na tela isso tira cerca de R$ 300 mil do patrimônio aos 65 em relação a ignorar o
-imposto das metas.
+A meta só acontece se a carteira cobrir o **bruto**, não o valor de etiqueta. No exemplo que
+vem na tela, o imposto pago ao longo da vida inteira — come-cotas não há, mas há saques para
+as metas e para o gasto da aposentadoria — soma **R$ 421 mil**, e sobram **R$ 212 mil** de
+imposto diferido no patrimônio dos 65. Todo saque da carteira passa pela mesma função, para
+não restar nenhum caminho de realização sem imposto.
 
 Na regra **reduzir**, a versão mais barata paga o **piso** (padrão 60% do custo), não tudo o
 que existe na carteira: ninguém liquida o patrimônio inteiro para o casamento sair.
 
 E o card de resultado mostra o **patrimônio líquido** aos 65, com o imposto diferido já
-descontado, porque "você terá R$ 2 milhões" quando R$ 223 mil deles são da Receita é um
+descontado, porque "você terá R$ 1,9 milhão" quando R$ 212 mil deles são da Receita é um
 número que ninguém deveria usar para decidir nada.
 
 ---
@@ -182,15 +194,17 @@ Cada meta tem uma regra, padrão **adiar**:
 
 - **adiar** — desliza mês a mês até o saldo cobrir, limitado ao teto de adiamento (padrão 60
   meses). Estourado o teto, a meta não acontece e entra no relatório.
-- **reduzir** — paga o que há, até o piso (padrão 60% do custo). Abaixo disso, adia.
+- **reduzir** — faz a versão mais barata, pagando o **piso** (padrão 60% do custo), e não a
+  carteira inteira. Se nem o piso cabe, a meta **não acontece** — esta regra não adia.
 - **cancelar** — não acontece.
 
 **O saldo nunca fica negativo.** Qualquer mês que tocaria zero fora da decumulação conta uma
 insuficiência. Quando duas metas vencem no mesmo mês: essencial > importante > sonho,
 desempate pela ordem de cadastro.
 
-Os três cenários **podem divergir em quais metas acontecem** — e divergem, no exemplo que
-vem na tela. A nota embaixo do gráfico diz isso.
+Os três cenários **podem divergir em quais metas acontecem**. No exemplo que vem na tela eles
+não divergem (as cinco metas acontecem nos três; o que muda é até quando o dinheiro dura:
+80, e além do horizonte nos outros dois). Quando divergirem, a nota embaixo do gráfico diz.
 
 ### Meta financiada
 
@@ -203,7 +217,11 @@ prestação_j = amortização + (principal − amortização × j) × juro_mensa
 ```
 
 A série de prestações **só é escrita quando a entrada é efetivamente paga**: financiamento
-não pode existir se a entrada nunca aconteceu. Durante a acumulação a prestação consome
+não pode existir se a entrada nunca aconteceu. E se o prazo passar do seu horizonte, as
+parcelas de fora **não somem do plano**: elas são somadas à parte, a meta não é dada por
+quitada, e a lista diz quanto de prestação sobra depois do horizonte. (Sem isso, uma casa
+financiada em 30 anos aos 68, com horizonte 80, escondia 49% da hipoteca e ainda aparecia
+como "ok".) Durante a acumulação a prestação consome
 capacidade de aporte; depois de parar de trabalhar, entra na linha de gasto.
 
 **O imóvel não entra como patrimônio.** Esta ferramenta não compara comprar com alugar —
@@ -302,7 +320,11 @@ estresse uma mentira.
 ### FGTS ✅
 
 Campo de saldo, rendendo perto de **0% real** (3% + TR, com piso de IPCA desde a decisão do
-STF na ADI 5090). **Nunca somado à carteira** — aparece como custo de oportunidade.
+STF na ADI 5090 ✅). **Nunca somado à carteira**, e nunca usado para pagar meta nenhuma: a
+tela calcula e mostra, abaixo do campo, quanto esse mesmo saldo valeria na sua carteira até a
+aposentadoria e qual é a diferença. No exemplo: R$ 40 mil viram R$ 175 mil na carteira em 30
+anos a 5,04% reais, contra R$ 40 mil de poder de compra no FGTS — **R$ 135 mil** de custo de
+oportunidade.
 
 ### 13º e férias ✅
 
@@ -324,10 +346,15 @@ Guyton-Klinger, gatilho de ±20% na taxa de retirada, ajuste de ±10% no gasto �
 reais, não em probabilidade:
 
 ```
-taxa inicial = gasto anual / patrimônio na aposentadoria
-corte    em:  gasto anual / (taxa inicial × 1,2)
-aumento  em:  gasto anual / (taxa inicial × 0,8)
+saque anual  = (gasto do 1º ano − INSS líquido − ... ) × 12     o que sai da CARTEIRA
+taxa inicial = saque anual / patrimônio LÍQUIDO na aposentadoria
+corte    em:  saque anual / (taxa inicial × 1,2)
+aumento  em:  saque anual / (taxa inicial × 0,8)
 ```
+
+Os dois denominadores importam. Usar o gasto **bruto** em vez do saque inflava a taxa em 78%
+no caso-base (6,41% em vez de 4,63%), porque o INSS paga parte do gasto e não é retirada; e
+usar o patrimônio bruto ignora o imposto diferido, que não é seu para gastar.
 
 Com guarda de sanidade: taxa inicial fora de 0,5%–15% devolve nada em vez de "corte aos
 203,67%". Probabilidade isolada não orienta ação; duas linhas em reais orientam.
@@ -337,15 +364,18 @@ Com guarda de sanidade: taxa inicial fora de 0,5%–15% devolve nada em vez de "
 ## 7. Esgotamento: numérico, nunca fórmula fechada
 
 Com metas, INSS, degraus de saúde, prestações e declínio de gasto, o saque **não é constante**
-e não existe forma fechada. O loop é a autoridade: primeiro mês com saldo ≤ 0, interpolado
-dentro do mês.
+e não existe forma fechada. O loop é a autoridade: primeiro mês com saldo ≤ 0, **interpolado
+linearmente dentro do mês** — o saldo não chega a zero no dia 1º. A tela arredonda para baixo
+e mostra o ano.
 
 Três estados na tela, nunca um corte binário:
 
 - **esgota aos X**
 - **não esgota até os N**
 - **sustentável indefinidamente** — e só quando a retirada cabe no rendimento em **todos os
-  meses do último ano**, não quando o saldo final parece alto. A R$ 1 milhão e 4%, saques de
+  meses do último ano** *e* a mesma simulação estendida por mais 30 anos continua sem esgotar.
+  A janela de um ano sozinha não basta: com inflação médica de 6% real acima do IPCA, um plano
+  passava no último ano antes dos 95 e esgotava aos 116. A R$ 1 milhão e 4%, saques de
   R$ 3.274 e R$ 3.300 por mês — 0,8% de diferença — dão "não esgota" e "esgota em 123 anos".
   O rótulo precisa de zona-tampão.
 
@@ -361,9 +391,19 @@ A frase de déficit ("faltam 27 anos — investir R$ 2.145 a mais por mês, ou t
 de R$ 0,50 ou meio mês. Guarda obrigatória: se os extremos têm o mesmo sinal, não há raiz na
 faixa e a função devolve sentinela em vez de um número inventado — e a frase muda.
 
-Custo medido: **0,53 ms por simulação completa**, 1,6 ms para os três cenários, ~5 ms para um
-inversor. O orçamento de um frame é 16,7 ms. Por isso **não há debounce no cálculo** — você
-arrasta o controle e o número acompanha.
+Custo medido no Chromium: **~0,4 ms por simulação**, 5 ms para o recálculo inteiro (5
+simulações), 11 ms no modo "quanto dá para gastar" (33 simulações, com a varredura e a
+bissecção). O orçamento de um frame é 16,7 ms, então **o cálculo principal não tem debounce**:
+você arrasta o controle e o número acompanha. O único passe adiado em 160 ms é o custo de
+oportunidade por meta, que roda uma simulação extra por meta.
+
+**O inversor do gasto varre antes de bisseccionar.** `saldoFinal` **não é monotônico** em
+relação ao gasto quando há meta com regra *adiar* ou *reduzir*: gastar mais pode deixar mais
+dinheiro, porque a meta deixa de ser paga. Uma bissecção ingênua devolve a primeira troca de
+sinal, que não é o maior gasto sustentável — em casos construídos, 20% a 60% abaixo dele. A
+função varre 48 pontos e bissecciona na **última** troca de sinal. E quando a resposta só
+fecha porque alguma meta foi abandonada, o próprio card-herói diz isso, em vez de deixar o
+usuário descobrir na lista lá embaixo.
 
 ---
 
@@ -407,7 +447,8 @@ não teste. Mas a convenção é identificável, e sob juro efetivo correto o me
 O R$ 581.918,76 a R$ 5.000/mês reais dura 155 meses, o que leva aos **77,92** anos; a tela
 diz 77. Esse arredondamento é o único ponto em que as duas ferramentas concordam.
 
-Este delta de 9,2% é o argumento da ferramenta inteira. Duas calculadoras com os mesmos dados
+Este delta — 9,2% para baixo, 10,1% olhando da referência para cá — é o argumento da
+ferramenta inteira. Duas calculadoras com os mesmos dados
 divergem em até 85%, e a diferença quase sempre está em premissas que ninguém mostra.
 
 ---
@@ -469,6 +510,7 @@ patrimônio final. É por isso que taxa de administração é campo separado da 
 ## 14. Autotestes
 
 `?teste=1` renderiza um painel de aprovado/reprovado — não `console.log`, que ninguém abre.
+São **17** casos.
 O rodapé mostra o placar permanentemente, e ele é calculado rodando os testes de verdade a
 cada carregamento.
 
@@ -483,11 +525,12 @@ cada carregamento.
 | 9 | Aposentadoria = idade atual | Sem NaN |
 | 10 | Horizonte < aposentadoria | É **coagido**, não vira NaN |
 | 11 | Meta impagável | Insuficiência dispara e o saldo **nunca** fica negativo |
-| 12 | Cascata | `0 ≤ FR ≤ 1`, somas fecham |
+| 12 | Cascata | `0 ≤ FR ≤ 1` **e `alocado + sobra = recursos`**. A versão anterior deste teste comparava `somaAlocado` consigo mesmo e passava com qualquer código de alocação |
 | 13 | Come-cotas < título direto ≤ isento | Com o custo medido nos seus parâmetros |
 | 14 | Import de JSON | 6 formatos malformados recusados, válido aceito |
 | 15 | Monotonicidade na idade de aposentadoria | 181 passos mensais, zero degraus — a rampa de transição funciona |
-| 16 | Declínio do gasto não cancela a saúde | As duas linhas são independentes |
+| 16 | O script roda em modo estrito | `this === undefined` num chamado simples |
+| 17 | Declínio do gasto não cancela a saúde | As duas linhas são independentes |
 
 ---
 

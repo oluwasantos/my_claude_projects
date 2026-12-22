@@ -82,11 +82,19 @@ header.topo p{margin:0;color:var(--muted);font-size:.9rem;max-width:62ch}
   font-size:.92rem;border-left:3px solid var(--accent);
 }
 .ajuste b{font-weight:650}
-.resultado.compacto .grade>*:not(.heroi-box){display:none}
-.resultado.compacto{padding:8px 18px}
+/* Card estreito: some o secundário, mas FICA a frase de ajuste — é o conteúdo que
+   responde "e agora o que eu faço", o único que não dá para empurrar para baixo. */
+.resultado.compacto{padding:10px 18px}
+.resultado.compacto .grade{gap:9px}
+.resultado.compacto .grade>*:not(.heroi-box):not(.ajuste){display:none}
+.resultado.compacto .heroi-box .sub{display:none}
+.resultado.compacto .ajuste{font-size:.85rem;padding:8px 11px}
+.resultado.compacto .ajuste .nota{display:none}
+/* Teclado virtual aberto: só o número. */
 @media (max-height:480px){
-  .resultado .grade>*:not(.heroi-box){display:none}
   .resultado{padding:8px 18px}
+  .resultado .grade>*:not(.heroi-box){display:none}
+  .resultado .heroi-box .sub{display:none}
 }
 
 /* colunas */
@@ -304,6 +312,7 @@ footer.rodape a{color:inherit}
         <p class="nota">Até os 59 anos o custo sobe por <strong>degraus de faixa etária</strong> (RN 63/2003). A partir dos 60 o reajuste por idade é proibido (Estatuto do Idoso) e sobra a inflação médica acima do IPCA.</p>
         <h3>FGTS</h3>
         <div id="grpFgts"></div>
+        <p class="nota" id="custoFgts"></p>
       </div>
 
       <details class="premissas" id="detPremissas">
@@ -326,7 +335,7 @@ footer.rodape a{color:inherit}
           <button type="button" class="btn" id="btnExemplo">Voltar ao exemplo</button>
         </div>
         <input type="file" id="arqImport" accept="application/json" hidden>
-        <p class="nota" id="statusDados" style="margin-top:10px"></p>
+        <p class="nota" id="statusDados" role="status" aria-live="polite" style="margin-top:10px"></p>
         <p class="aviso" id="avisoFile" hidden>Você abriu este arquivo direto do disco (<code>file://</code>). Nesse modo o navegador compartilha o armazenamento com outras páginas locais. Para dados reais, prefira <strong>Exportar JSON</strong> a <strong>Salvar neste navegador</strong>.</p>
       </div>
     </div>
@@ -433,9 +442,10 @@ footer.rodape a{color:inherit}
    Tudo em REAIS DE HOJE. Conversão para nominal só na camada de exibição.
    =========================================================================== */
 
+"use strict";
+
 /* ---------- utilitários de taxa ---------- */
 const mensal = a => Math.pow(1 + a, 1 / 12) - 1;   // nunca a/12
-const anual  = m => Math.pow(1 + m, 12) - 1;
 
 /* ---------- cascata do retorno ----------
    O motor faz o patrimônio crescer à taxa REAL ANTES DE IR.
@@ -491,8 +501,8 @@ function expandirMetas(e, N, rDesc) {
       const t     = idadeEv - e.idadeAtual;
       const fator = Math.pow((1 + e.ipca + (m.spreadReal || 0)) / (1 + e.ipca), t);
       const valor = m.valorHoje * fator;
-      const mes   = mesDe(idadeEv);
-      if (mes < 0 || mes > N) continue;
+      const mes   = Math.max(1, mesDe(idadeEv));   // o loop começa em m=1
+      if (mesDe(idadeEv) < 0 || mes > N) continue;
 
       if (m.tipo === 'financiada' && m.financiamento) {
         const f = m.financiamento;
@@ -549,13 +559,23 @@ function simular(e, opts = {}) {
   const serieRes = new Float64Array(N + 1);
   const basePorMes = new Float64Array(N + 1);
   const degraus  = [];
-  const relatorio = [];                 // o que aconteceu com cada evento
   const porMeta  = new Map();
 
-  let mesEsgota = null, irPago = 0, insuficiencias = 0;
+  let mesEsgota = null, irPago = 0, insuficiencias = 0, saqueInicialDaCarteira = 0;
   const choque = opts.choque || null;   // {mesInicio, mesFim, fator}
   const pausa  = opts.pausaAporte || null; // {mesInicio, mesFim}
   const semRenda = opts.semRenda || null;  // {mesInicio, mesFim} — vive do próprio dinheiro
+
+  /** Saque: todo caminho que tira dinheiro da carteira passa por aqui, com o mesmo
+      gross-up e a mesma baixa proporcional de base. Antes havia três guardas divergentes. */
+  const saque = liquido => {
+    if (!(liquido > 0) || saldo <= 0) return { bruto: Math.max(0, liquido || 0), ir: 0, baixaBase: 0 };
+    const aliq = e.envelope === 'isento' ? 0 : Math.min(0.9, Math.max(0, e.aliqIR));
+    const frac = Math.max(0, Math.min(1, 1 - base / saldo));
+    const divisor = Math.max(0.05, 1 - aliq * frac);
+    const bruto = liquido / divisor;
+    return { bruto, ir: bruto - liquido, baixaBase: bruto * (base / saldo) };
+  };
 
   serie[0] = saldo; serieRes[0] = reserva; basePorMes[0] = base;
 
@@ -586,7 +606,14 @@ function simular(e, opts = {}) {
         const aporte = e.aporteMensal * Math.pow(1 + (e.crescimentoAporteReal || 0), anos);
         // a prestação consome capacidade de aporte antes de tocar a carteira
         const liquido = aporte - prest[m];
-        saldo += liquido; base += Math.max(0, liquido);
+        if (liquido >= 0) { saldo += liquido; base += liquido; }
+        else {
+          // o que a prestação come além do aporte sai da carteira, e sair é realizar:
+          // mesmo tratamento do saque de aposentadoria, senão sobra um caminho sem IR
+          const b = saque(-liquido);
+          saldo -= b.bruto; base -= b.baixaBase; irPago += b.ir;
+          if (base < 0) base = 0;
+        }
         if (m % 12 === 0 && e.aporteExtraDezembro) {
           saldo += e.aporteExtraDezembro; base += e.aporteExtraDezembro;
         }
@@ -601,12 +628,8 @@ function simular(e, opts = {}) {
       reserva -= daReserva;
       const resto = gasto - daReserva;
       if (resto > 0) {
-        const fracGanho = saldo > 0 ? Math.max(0, 1 - base / saldo) : 0;
-        const aliq = e.envelope === 'isento' ? 0 : e.aliqIR;
-        const bruto = Math.min(saldo, resto / Math.max(0.05, 1 - aliq * fracGanho));
-        if (saldo > 0) { base -= bruto * (base / saldo); irPago += bruto * aliq * fracGanho; }
-        saldo = Math.max(0, saldo - bruto);
-        base = Math.max(0, base);
+        const b = saque(resto);
+        saldo = Math.max(0, saldo - b.bruto); base = Math.max(0, base - b.baixaBase); irPago += b.ir;
       }
     }
 
@@ -634,15 +657,10 @@ function simular(e, opts = {}) {
       }
 
       const liquidoNecessario = Math.max(0, precisa - inss);
+      if (m === mAposent + 1) saqueInicialDaCarteira = liquidoNecessario;   // líquido do INSS
       if (liquidoNecessario > 0) {
-        const fracGanho = saldo > 0 ? Math.max(0, 1 - base / saldo) : 0;
-        const aliq      = e.envelope === 'isento' ? 0 : e.aliqIR;
-        const divisor   = 1 - aliq * fracGanho;
-        const bruto     = divisor > 0.01 ? liquidoNecessario / divisor : liquidoNecessario;
-        const ir        = bruto - liquidoNecessario;
-        irPago += ir;
-        if (saldo > 0) base -= bruto * (base / saldo);
-        saldo -= bruto;
+        const b = saque(liquidoNecessario);
+        saldo -= b.bruto; base -= b.baixaBase; irPago += b.ir;
         if (base < 0) base = 0;
       }
     }
@@ -654,38 +672,42 @@ function simular(e, opts = {}) {
       /* Pagar uma meta é um EVENTO DE REALIZAÇÃO: tirar R$ 135 mil de um Tesouro IPCA+ aos
          47 anos paga IR sobre a parte do saque que é ganho, igual a um saque de aposentadoria.
          Sem este bruto a meta sai mais barata do que sai na vida real. */
-      const fracGanhoEv = saldo > 0 ? Math.max(0, 1 - base / saldo) : 0;
-      const aliqEv      = e.envelope === 'isento' ? 0 : e.aliqIR;
-      const divisorEv   = 1 - aliqEv * fracGanhoEv;
-      const custoEv     = divisorEv > 0.01 ? ev.valor / divisorEv : ev.valor;
+      const bEv = saque(ev.valor);
+      const custoEv = bEv.bruto;
       const disp = saldo;
       if (disp >= custoEv) {
-        irPago += custoEv - ev.valor;
-        if (saldo > 0) base -= custoEv * (base / saldo);
+        irPago += bEv.ir;
+        base -= bEv.baixaBase;
         saldo -= custoEv;
         if (base < 0) base = 0;
         ev.resolvido = 'pago'; ev.valorPago = ev.valor; ev.mesPago = m;
         if (ev.sac) {   // o financiamento só existe se a entrada aconteceu
           const { amort, n, im, principal } = ev.sac;
+          let simuladas = 0, previstas = 0;
           for (let j = 0; j < n; j++) {
-            const mm = m + 1 + j; if (mm > N) break;
-            prest[mm] += amort + (principal - amort * j) * im;
+            const p = amort + (principal - amort * j) * im;
+            previstas += p;
+            const mm = m + 1 + j;
+            if (mm <= N) { prest[mm] += p; simuladas += p; }
           }
+          // Se o prazo passa do horizonte, as parcelas de fora não somem do plano:
+          // o saldo devedor remanescente é anotado e a meta NÃO é dada por quitada.
+          ev.prestSimuladas = simuladas;
+          ev.prestForaDoHorizonte = previstas - simuladas;
+          if (ev.prestForaDoHorizonte > 1) ev.resolvido = 'pago-parcial';
         }
         if (ev.kind !== 'prestacao') degraus.push({ mes: m, valor: ev.valor, nome: ev.nome, metaId: ev.metaId });
       } else {
         insuficiencias++;
-        const regra = ev.naoAdiavel ? 'reduzir' : (ev.meta.aoFaltarDinheiro || 'adiar');
+        const regra = ev.meta.aoFaltarDinheiro || 'adiar';
         if (regra === 'adiar' && ev.adiado < (ev.meta.adiamentoMaximoMeses ?? 60)) {
           ev.adiado++; reagendar(ev, m + 1);
-        } else if (regra === 'reduzir' && disp >= (ev.meta.pisoPercentual ?? 0.6) * custoEv) {
+        } else if (regra === 'reduzir' && disp >= saque((ev.meta.pisoPercentual ?? 0.6) * ev.valor).bruto) {
           /* "versão mais barata" paga o PISO, não tudo o que existe na carteira: ninguém
              liquida o patrimônio inteiro para o casamento sair como planejado. */
           const pisoV = (ev.meta.pisoPercentual ?? 0.6) * ev.valor;
-          const brutoV = Math.min(disp, divisorEv > 0.01 ? pisoV / divisorEv : pisoV);
-          irPago += Math.max(0, brutoV - pisoV);
-          if (saldo > 0) base -= brutoV * (base / saldo);
-          saldo -= brutoV;
+          const bV = saque(pisoV);
+          irPago += bV.ir; base -= bV.baixaBase; saldo -= bV.bruto;
           if (base < 0) base = 0;
           ev.resolvido = 'reduzido'; ev.valorPago = pisoV; ev.mesPago = m;
           if (ev.kind !== 'prestacao') degraus.push({ mes: m, valor: pisoV, nome: ev.nome, metaId: ev.metaId });
@@ -699,7 +721,12 @@ function simular(e, opts = {}) {
 
     /* 6. o saldo nunca fica negativo */
     if (saldo < 0) { saldo = 0; base = 0; }
-    if (mesEsgota === null && aposentado && saldo <= 0.005) mesEsgota = m;
+    if (mesEsgota === null && aposentado && saldo <= 0.005) {
+      // interpolação linear dentro do mês: o saldo não chega a zero no dia 1º
+      const antes = serie[m - 1];
+      const gasto = antes - saldo;
+      mesEsgota = gasto > 0 ? (m - 1) + Math.min(1, Math.max(0, antes / gasto)) : m;
+    }
 
     serie[m] = saldo; serieRes[m] = reserva; basePorMes[m] = base;
   }
@@ -709,7 +736,10 @@ function simular(e, opts = {}) {
     if (!ev.resolvido && ev.mes > N) ev.resolvido = 'nao-aconteceu';
     const r = porMeta.get(ev.metaId) || { nome: ev.nome, pago: 0, previsto: 0, atrasoMax: 0, falhas: 0 };
     r.previsto += ev.valor + (ev.totalPrest || 0);
-    r.pago     += (ev.valorPago || 0) + (ev.resolvido === 'pago' ? (ev.totalPrest || 0) : 0);
+    r.pago     += (ev.valorPago || 0) +
+                  (ev.resolvido === 'pago' ? (ev.totalPrest || 0)
+                 : ev.resolvido === 'pago-parcial' ? (ev.prestSimuladas || 0) : 0);
+    r.foraDoHorizonte = (r.foraDoHorizonte || 0) + (ev.prestForaDoHorizonte || 0);
     r.atrasoMax = Math.max(r.atrasoMax, ev.adiado || 0);
     if (ev.resolvido !== 'pago') r.falhas++;
     porMeta.set(ev.metaId, r);
@@ -727,7 +757,7 @@ function simular(e, opts = {}) {
   return {
     cascata: c, rA, rD, N, mAposent, serie, serieRes, degraus, eventos: fila, porMeta, prestacoes: prest,
     patrimonioNaAposentadoria, patrimonioLiquidoNaAposentadoria, irDiferido,
-    idadeEsgota, irPago, insuficiencias,
+    idadeEsgota, irPago, insuficiencias, saqueInicialDaCarteira,
     saldoFinal: serie[N],
     esgota: mesEsgota !== null
   };
@@ -762,7 +792,17 @@ function bisseccao(f, lo, hi, tol, iter = 60) {
 /** Quanto dá para gastar por mês para o saldo zerar exatamente no horizonte. */
 function resolverGasto(e) {
   const f = g => simular({ ...e, gastoDiscricionario: g }).saldoFinal;
-  return bisseccao(f, 0, 2_000_000, 0.5);
+  const hi = Math.max(50_000, (e.gastoEssencial + e.gastoDiscricionario) * 12);
+  // varredura grossa: guardar a ÚLTIMA troca de sinal, não a primeira
+  const passos = 48;
+  let aLo = null, aHi = null, xa = 0, fa = f(0);
+  for (let i = 1; i <= passos; i++) {
+    const xb = hi * i / passos, fb = f(xb);
+    if (isFinite(fa) && isFinite(fb) && Math.sign(fa) !== Math.sign(fb)) { aLo = xa; aHi = xb; }
+    xa = xb; fa = fb;
+  }
+  if (aLo === null) return bisseccao(f, 0, hi, 0.5);
+  return bisseccao(f, aLo, aHi, 0.5);
 }
 
 /** Com que idade dá para se aposentar sem esgotar antes do horizonte. */
@@ -783,7 +823,10 @@ function guardrails(e, r) {
   // sobre o patrimônio LÍQUIDO: o bruto inclui imposto diferido, que não é seu para gastar
   const B = r.patrimonioLiquidoNaAposentadoria;
   if (!B || B <= 0) return null;
-  const gastoAnual = (e.gastoEssencial + e.gastoDiscricionario + mensalidadeSaude(e.idadeAposentadoria, e.saude, e.idadeAtual)) * 12;
+  // e sobre o que sai da CARTEIRA: o INSS paga parte do gasto e não é retirada.
+  // Usar o gasto bruto inflava a taxa em 78% no caso-base.
+  const gastoAnual = (r.saqueInicialDaCarteira || 0) * 12;
+  if (gastoAnual <= 0) return null;
   const taxaInicial = gastoAnual / B;
   if (!isFinite(taxaInicial) || taxaInicial < 0.005 || taxaInicial > 0.15) return null;
   return {
@@ -794,8 +837,10 @@ function guardrails(e, r) {
 }
 
 /* =========================  CASCATA DE ALOCAÇÃO (funded ratio) ========================= */
-function alocacaoEmCascata(e, r) {
-  const rr = r.rA;
+function alocacaoEmCascata(e, r, taxaDesconto) {
+  // Descontar pela taxa BRUTA ignora o IR que o próprio motor cobra: subestimava o custo
+  // presente dos compromissos em ~11%. A taxa efetiva já é saída da simulação.
+  const rr = (typeof taxaDesconto === 'number' && isFinite(taxaDesconto)) ? taxaDesconto : r.rA;
   const pv = (valor, anos) => valor / Math.pow(1 + rr, anos);
   const anosAte = mes => mes / 12;
 
@@ -803,10 +848,13 @@ function alocacaoEmCascata(e, r) {
   let pvAportes = 0;
   for (let m = 1; m <= r.mAposent; m++) {
     const anos = m / 12;
-    pvAportes += pv(e.aporteMensal * Math.pow(1 + (e.crescimentoAporteReal || 0), anos), anos);
+    pvAportes += pv(e.aporteMensal * Math.pow(1 + (e.crescimentoAporteReal || 0), (m - 1) / 12), anos);
     if (m % 12 === 0 && e.aporteExtraDezembro) pvAportes += pv(e.aporteExtraDezembro, anos);
   }
-  let recursos = e.patrimonio + pvAportes;
+  // o patrimônio de hoje também carrega imposto diferido
+  const aliqS = e.envelope === 'isento' ? 0 : e.aliqIR;
+  const patrimLiquidoHoje = e.patrimonio - aliqS * Math.max(0, e.patrimonio * (1 - (e.fracaoBaseInicial ?? 0.85)));
+  let recursos = patrimLiquidoHoje + pvAportes;
 
   // Passivos: aposentadoria (essencial) + metas, ordenados por camada e data
   const passivos = [];
@@ -842,10 +890,10 @@ function alocacaoEmCascata(e, r) {
     p.fr = p.pv > 0 ? p.alocado / p.pv : 1;
     somaPv += p.pv; somaAlocado += p.alocado;
   }
-  return { passivos, frTotal: somaPv > 0 ? somaAlocado / somaPv : 1, sobra: Math.max(0, recursos), somaPv, somaAlocado };
+  return { passivos, frTotal: somaPv > 0 ? somaAlocado / somaPv : 1, sobra: Math.max(0, recursos),
+           somaPv, somaAlocado, recursos: patrimLiquidoHoje + pvAportes, taxaDesconto: rr };
 }
 
-"use strict";
 /* ===========================================================================
    INTERFACE
    =========================================================================== */
@@ -862,8 +910,9 @@ const brlMil = v => { const n=Math.abs(v||0);
   if(n>=1e6) return (v<0?'−':'')+'R$ '+fPct.format(n/1e6).replace(',00','')+' mi';
   if(n>=1e3) return (v<0?'−':'')+'R$ '+fNum.format(Math.round(n/1e3))+' mil';
   return brl(v); };
+const fEixo1 = new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1});
 const eixoBRL = v => { const n=Math.abs(v);
-  if(n>=1e6) return 'R$ '+(n/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi';
+  if(n>=1e6) return 'R$ '+fEixo1.format(n/1e6)+' mi';
   if(n>=1e3) return 'R$ '+Math.round(n/1e3)+' mil';
   return 'R$ 0'; };
 const dur = m => { m = Math.round(m);
@@ -944,7 +993,8 @@ function fazEscala(segs){
   return {
     max:p, marcos:ms,
     valor(pos){ for(const m of ms){ if(pos<=m.p0+m.n) return m.de+(pos-m.p0)*m.passo; } return ms[ms.length-1].ate; },
-    pos(v){ for(const m of ms){ if(v<=m.ate) return m.p0+Math.round((Math.max(m.de,v)-m.de)/m.passo); } return p; }
+    pos(v){ for(const m of ms){ if(v<=m.ate) return m.p0+Math.round((Math.max(m.de,v)-m.de)/m.passo); } return p; },
+    piso(v){ for(const m of ms){ if(v<=m.ate) return m.p0+Math.floor((Math.max(m.de,v)-m.de)/m.passo); } return p; }
   };
 }
 const ESC = {
@@ -990,7 +1040,7 @@ const GRUPOS = {
   grpVoce:[
     {k:'idadeAtual',label:'Minha idade hoje',tipo:'idade',min:18,max:80},
     {k:'idadeAposentadoria',label:'Quero parar de trabalhar aos',tipo:'idade',min:30,max:85,
-     ajuda:'46% dos aposentados param antes do que planejaram, e 76% deles por motivos fora do próprio controle. Vale testar o cenário de parar 5 anos antes.'},
+     ajuda:'Nos EUA, 46% dos aposentados pararam antes do que planejaram, e 76% deles por motivo fora do próprio controle — saúde, demissão, cuidar de alguém (EBRI 2026 ⚠️; o mesmo instituto publica 60% noutra pesquisa, e não há dado brasileiro equivalente). Vale testar o cenário de parar 5 anos antes.'},
     {k:'idadeHorizonte',label:'Planejar até os',tipo:'idade',min:70,max:110,
      ajuda:'Aos 65, a tábua dos segurados (BR-EMS) projeta mais 20,5 anos para homens e 24,5 para mulheres. 95 é escolha de margem, não cálculo — metade das pessoas vive mais que a média.'},
     {k:'patrimonio',label:'Patrimônio já investido',tipo:'moeda',esc:'dinheiroGrande',
@@ -1041,8 +1091,8 @@ const GRUPOS = {
     {k:'envelope',label:'Onde o dinheiro está',tipo:'escolha',opcoes:[
       ['direto','Título direto — IR só no resgate'],
       ['isento','Isento — LCI, LCA, CRI, CRA, debênture incentivada'],
-      ['comecotas','Fundo com come-cotas — IR em maio e novembro']]},
-    {k:'aliqIR',label:'Alíquota de IR',tipo:'pctSimples',step:0.5,min:0,max:35,proc:'tabela regressiva acima de 720 dias',
+      ['comecotas','Fundo com come-cotas — IR a cada semestre']]},
+    {k:'aliqIR',label:'Alíquota de IR',tipo:'pctSimples',step:0.5,min:0,max:50,proc:'tabela regressiva acima de 720 dias',
      ajuda:'A MP 1.303/2025, que criaria alíquota única de 17,5%, foi rejeitada na Câmara por 251 a 193. Em 2026 vale a tabela regressiva e LCI/LCA seguem isentas.'},
     {k:'quedaTaxaDecumulacao',label:'Queda da taxa na aposentadoria',tipo:'pct',step:0.1,min:0,max:3,
      ajuda:'Por risco de sequência e de reinvestimento — não pela inclinação da curva, que hoje está invertida. Aplicada em rampa nos 5 anos anteriores.'},
@@ -1081,7 +1131,7 @@ function escreveCampo(k){
       if(r.fora) r.fora.hidden = v <= r.esc.marcos[r.esc.marcos.length-1].ate;
     }
   } else if(r.tipo==='pct'){
-    if(!foco) r.inp.value = String(+(v*100).toFixed(3)).replace('.',',');
+    if(!foco) r.inp.value = String(+(v*100).toFixed(3));   // ponto: type=number só aceita ponto
   } else if(r.tipo==='pctSimples'){
     if(!foco) r.inp.value = String(+(v*100).toFixed(2));
   } else if(r.tipo==='fator'){
@@ -1102,7 +1152,7 @@ function ligar(k){
     // acumulador de dígitos: caret sempre no fim; editar no meio é impossível de propósito
     r.inp.addEventListener('input', () => {
       const dig = r.inp.value.replace(/\D/g,'').slice(0,9);
-      const v = dig === '' ? 0 : parseInt(dig,10);
+      const v = limitar(k, dig === '' ? 0 : parseInt(dig,10));
       S[k] = v;
       r.inp.value = dig === '' ? '' : fNum.format(v);
       r.inp.setSelectionRange(r.inp.value.length, r.inp.value.length);
@@ -1114,8 +1164,18 @@ function ligar(k){
       agendar();
     });
     r.inp.addEventListener('blur', () => { escreveCampo(k); anunciar(); });
+    if(r.rng) r.rng.addEventListener('change', anunciarDepois);
     if(r.rng) r.rng.addEventListener('input', () => {
-      const v = r.esc.valor(parseInt(r.rng.value,10));
+      /* Uma seta move UM passo a partir do valor do modelo. Quando o valor digitado não
+         cai num passo (152.500 num trecho de 5.000), a seta encosta no passo vizinho na
+         direção apertada — antes saltava para 160.000, R$ 7.500 de uma tecla. */
+      const piso = r.esc.piso(S[k]), posNova = parseInt(r.rng.value,10);
+      const d = posNova - r.esc.pos(S[k]);
+      const exato = r.esc.valor(piso) === S[k];
+      const v = Math.abs(d) !== 1 ? r.esc.valor(posNova)
+              : exato            ? r.esc.valor(piso + d)
+              : d > 0            ? r.esc.valor(piso + 1)
+              :                    r.esc.valor(piso);
       S[k] = v;                                    // nunca reler o value depois do snap
       r.rng.setAttribute('aria-valuetext', brl(v));
       if(document.activeElement !== r.inp) r.inp.value = fNum.format(v);
@@ -1136,7 +1196,7 @@ function ligar(k){
     r.inp.addEventListener('blur',  () => { S[k] = clampIdade(k,S[k]); coerirIdades(); escreveTudo(); agendar(); anunciar(); });
     if(r.rng){
       r.rng.addEventListener('input',  () => aplica(r.rng));
-      r.rng.addEventListener('change', () => { S[k] = clampIdade(k,S[k]); coerirIdades(); escreveTudo(); agendar(); anunciar(); });
+      r.rng.addEventListener('change', () => { S[k] = clampIdade(k,S[k]); coerirIdades(); escreveTudo(); agendar(); anunciarDepois(); });
     }
   } else if(r.tipo==='escolha'){
     r.inp.addEventListener('change', () => { S[k] = r.inp.value; agendar(); anunciar(); });
@@ -1144,7 +1204,7 @@ function ligar(k){
     const div = r.tipo==='fator' ? 1 : 100;
     r.inp.addEventListener('input', () => {
       const v = parseFloat(String(r.inp.value).replace(',','.'));
-      if(isFinite(v)){ S[k] = v/div; agendar(); }
+      if(isFinite(v)){ S[k] = limitar(k, v/div); agendar(); }   // min/max de <input> só valem em formulário
     });
     r.inp.addEventListener('blur', () => { escreveCampo(k); anunciar(); });
   }
@@ -1183,6 +1243,7 @@ function pintarMetas(){
       else if(r.status==='reduzida')   estado = `<span class="estado atraso">versão mais barata: ${brlMil(r.pago)}</span>`;
       else if(r.status==='incompleta') estado = `<span class="estado atraso">${r.pagos} de ${r.total} acontecem</span>`;
       else if(r.status==='nao-aconteceu') estado = `<span class="estado falha">não acontece</span>`;
+      else if(r.status==='alem-do-horizonte') estado = `<span class="estado atraso">${brlMil(r.foraDoHorizonte)} de prestação depois dos ${S.idadeHorizonte}</span>`;
       const extra = [];
       if(m.tipo==='recorrente') extra.push(`a cada ${m.periodicidadeAnos} ${m.periodicidadeAnos===1?'ano':'anos'}, ${m.repeticoes}×`);
       if(m.tipo==='financiada') extra.push(`entrada ${brlMil((m.valorHoje||0)*(m.financiamento?.percEntrada ?? .25))} + ${m.financiamento?.prazoAnos ?? 25} anos de prestação`);
@@ -1389,8 +1450,10 @@ function opcoesEstresse(st){
   const mA = Math.round((st.idadeAposentadoria - st.idadeAtual) * 12);
   if(estresse === 'crash')  // −30% acumulados nos 3 primeiros anos de saque: risco de sequência
     return {choque:{mesInicio: mA + 1, mesFim: mA + 36, fator: Math.pow(0.70, 1/3) - 1}};
-  if(estresse === 'renda'){ // 18 meses sem renda, daqui a 2 anos
-    const i = 25, f = i + 17;
+  if(estresse === 'renda'){ // 18 meses sem renda, antes de parar de trabalhar
+    const i = Math.max(1, Math.min(25, mA - 18));
+    if(mA < 19) return {naoSeAplica:true};
+    const f = i + 17;
     return {pausaAporte:{mesInicio:i, mesFim:f}, semRenda:{mesInicio:i, mesFim:f}};
   }
   return {};
@@ -1419,9 +1482,9 @@ function recalcular(){
     }
   }
 
-  const casc = alocacaoEmCascata(base.e, base.r);
-  const gr   = guardrails(base.e, base.r);
   const tx   = taxaEfetiva(base.e);
+  const casc = alocacaoEmCascata(base.e, base.r, tx);
+  const gr   = guardrails(base.e, base.r);
 
   ultimo = {sims, base: base.r, eBase: base.e, cascata: {
     porMeta: casc.passivos.filter(p=>p.metaId>=0).map(p=>({i:p.metaId, fr:p.fr})),
@@ -1436,6 +1499,10 @@ function recalcular(){
   pintarPremissas();
   pintarDecadas();
   pintarEstresse();
+  pintarFgts();
+  // o passe caro também depois de um clique: sem isto a anotação de custo de
+  // oportunidade sumia de todas as metas ao ligar um estresse ou mexer num ◉
+  clearTimeout(tDetalhe); tDetalhe = setTimeout(detalharMetas, 160);
 }
 
 function resumoMetas(r, casc){
@@ -1443,7 +1510,7 @@ function resumoMetas(r, casc){
   for(const ev of r.eventos){
     const c = conta.get(ev.metaId) || {total:0, pagos:0, parciais:0};
     c.total++;
-    if(ev.resolvido === 'pago') c.pagos++;
+    if(ev.resolvido === 'pago' || ev.resolvido === 'pago-parcial') c.pagos++;
     else if((ev.valorPago||0) > 0) c.parciais++;
     conta.set(ev.metaId, c);
   }
@@ -1453,6 +1520,9 @@ function resumoMetas(r, casc){
     if(!m.ativa || !d) return {status:null, fr};
     const c = conta.get(i) || {total:1, pagos:0, parciais:0};
     let status = 'ok';
+    if(d.foraDoHorizonte > 1) return {status:'alem-do-horizonte', foraDoHorizonte:d.foraDoHorizonte,
+                                      pago:d.pago, previsto:d.previsto, fr,
+                                      total:c.total, pagos:c.pagos + c.parciais};
     if(d.pago <= 0)                     status = 'nao-aconteceu';
     else if(c.pagos + c.parciais < c.total) status = 'incompleta';
     else if(c.parciais > 0)             status = 'reduzida';
@@ -1464,13 +1534,16 @@ function resumoMetas(r, casc){
 
 /** "sustentável indefinidamente" só quando a retirada cabe no rendimento em TODOS os meses
     do último ano — não basta o saldo final ser alto. */
-function perpetuo(r){
+function perpetuo(r, ent){
   const rm = mensal(r.rD);
   for(let m = r.N - 11; m <= r.N; m++){
-    const B = r.serie[m-1], saque = B * (1 + rm) - r.serie[m];
-    if(B <= 0 || saque > B * rm + 1e-6) return false;
+    const B = r.serie[m-1], saida = B * (1 + rm) - r.serie[m];
+    if(B <= 0 || saida > B * rm * 0.9) return false;
   }
-  return true;
+  // Passar no último ano não diz nada quando alguma linha de gasto cresce para sempre
+  // (inflação médica depois dos 60). Estender o horizonte 30 anos e conferir lá também.
+  const alem = simular({...ent, idadeHorizonte: ent.idadeHorizonte + 30});
+  return alem.idadeEsgota == null;
 }
 
 /* ---------- card de resultado ---------- */
@@ -1483,7 +1556,7 @@ function pintarResultado(){
   if(S.modo === 'duracao'){
     q('rotHeroi').textContent = 'O dinheiro dura até';
     if(base.idadeEsgota == null){
-      const perp = perpetuo(base);
+      const perp = perpetuo(base, ultimo.eBase);
       q('heroi').textContent = perp ? 'sempre' : `os ${S.idadeHorizonte}`;
       q('heroi').classList.remove('alerta');
       q('subHeroi').textContent = perp
@@ -1503,8 +1576,10 @@ function pintarResultado(){
       q('heroi').classList.add('alerta');
     } else {
       q('heroi').textContent = brlMil(S.gastoEssencial + rr);
-      q('heroi').classList.remove('alerta');
-      q('subHeroi').textContent = `Essencial ${brl(S.gastoEssencial)} + ${brl(rr)} de lazer, zerando exatamente aos ${S.idadeHorizonte}. Mais plano de saúde à parte.`;
+      const sacrificadas = ultimo.resumo.filter(r => r.status === 'nao-aconteceu' || r.status === 'incompleta').length;
+      q('heroi').classList.toggle('alerta', sacrificadas > 0);
+      q('subHeroi').textContent = `Essencial ${brl(S.gastoEssencial)} + ${brl(rr)} de lazer, zerando exatamente aos ${S.idadeHorizonte}. Mais plano de saúde à parte.` +
+        (sacrificadas ? ` Atenção: esta conta só fecha porque ${sacrificadas} ${sacrificadas===1?'meta não acontece':'metas não acontecem'} — veja a lista abaixo.` : '');
     }
   }
 
@@ -1514,16 +1589,15 @@ function pintarResultado(){
     ? `Já descontados ${brlMil(base.irDiferido)} de imposto que ainda não foram pagos. Bruto: ${brlMil(base.patrimonioNaAposentadoria)}.`
     : 'Sem imposto a pagar na saída neste envelope.';
 
-  const idades = sims.map(s => s.r.idadeEsgota);
   q('faixaTxt').textContent = S.modo === 'duracao'
-    ? idades.map(i => i == null ? '∞' : Math.floor(i)).join(' · ')
+    ? sims.map(s => s.r.idadeEsgota == null ? '>' + S.idadeHorizonte : Math.floor(s.r.idadeEsgota)).join(' · ')
     : sims.map(s => brlMil(s.r.patrimonioLiquidoNaAposentadoria)).join(' · ');
 
   /* déficit + o menor ajuste que o fecha — nunca terminar num número ruim */
   const alvo = S.idadeHorizonte;
   const partes = [];
   if(S.modo === 'duracao' && base.idadeEsgota != null && base.idadeEsgota < alvo - 0.5){
-    const faltam = Math.round((alvo - base.idadeEsgota) * 10) / 10;
+    const faltam = String(Math.round((alvo - base.idadeEsgota) * 10) / 10).replace('.', ',');
     const aporte = resolverAporte(ultimo.eBase);
     const idade  = resolverIdadeAposentadoria(ultimo.eBase);
     const gasto  = resolverGasto(ultimo.eBase);
@@ -1718,7 +1792,7 @@ function pintarDecadas(){
   for(let a = Math.ceil(i0/5)*5; a <= S.idadeHorizonte; a += 5){
     const m = Math.round((a-i0)*12); if(m<0||m>base.N) continue;
     const metas = base.degraus.filter(d => Math.abs(d.mes-m) < 30).map(d=>d.nome);
-    linhas.push(`<tr><td>${a}</td><td class="cifra">${brlMil(base.serie[m])}</td><td class="cifra">${brlMil(base.serieRes[m])}</td><td style="text-align:left;font-size:.78rem">${metas.join(', ')}</td></tr>`);
+    linhas.push(`<tr><td>${a}</td><td class="cifra">${brlMil(base.serie[m])}</td><td class="cifra">${brlMil(base.serieRes[m])}</td><td style="text-align:left;font-size:.78rem">${metas.map(esc).join(', ')}</td></tr>`);
   }
   document.getElementById('tabDecadas').innerHTML =
     `<thead><tr><th>Idade</th><th>Carteira</th><th>Reserva</th><th style="text-align:left">Metas por perto</th></tr></thead><tbody>${linhas.join('')}</tbody>`;
@@ -1756,12 +1830,29 @@ function pintarPremissas(){
     <tr class="total"><td>= real antes do imposto</td><td class="cifra">${pct(c.realAposTaxas)}</td></tr>
     <tr><td>− prêmio de prudência</td><td class="cifra">− ${pp(S.prudencia)}</td></tr>
     <tr class="total"><td>= taxa real de projeto (é esta que roda no motor)</td><td class="cifra">${pct(c.realCrescimento)}</td></tr>
-    <tr class="nota"><td colspan="2">O imposto <strong>não</strong> aparece como linha desta cascata de propósito: ele é cobrado nos eventos de realização. Em ${anos} anos, no seu cenário, o efeito dele equivale a uma taxa real líquida de <strong>${pct(ultimo.taxaEfetiva)}</strong> — ${pp(c.realCrescimento - ultimo.taxaEfetiva)} abaixo da taxa de projeto. ${S.envelope==='comecotas' ? `O come-cotas sozinho custa <strong>${pct(1 - ultimo.base.patrimonioLiquidoNaAposentadoria / simular({...e, envelope:'isento', aliqIR:0}).patrimonioNaAposentadoria)}</strong> do patrimônio final.` : ''}</td></tr>`;
+    <tr class="nota"><td colspan="2">O imposto <strong>não</strong> aparece como linha desta cascata de propósito: ele é cobrado nos eventos de realização. Em ${anos} anos, no seu cenário, o efeito dele equivale a uma taxa real líquida de <strong>${pct(ultimo.taxaEfetiva)}</strong> — ${pp(c.realCrescimento - ultimo.taxaEfetiva)} abaixo da taxa de projeto. ${S.envelope==='comecotas' ? `O come-cotas sozinho custa <strong>${pct(Math.max(0, 1 - ultimo.base.patrimonioLiquidoNaAposentadoria / simular({...e, envelope:'isento', aliqIR:0}).patrimonioNaAposentadoria))}</strong> do patrimônio final, contando todo o imposto do caminho.` : ''}</td></tr>`;
+}
+
+/* ---------- FGTS: custo de oportunidade, nunca somado à carteira ---------- */
+function pintarFgts(){
+  const el = document.getElementById('custoFgts');
+  const anos = S.idadeAposentadoria - S.idadeAtual;
+  if(!S.fgts || anos <= 0){
+    el.textContent = 'Rende 3% + TR, com piso de IPCA desde a decisão do STF na ADI 5090 — ou seja, perto de 0% real.';
+    return;
+  }
+  const r = ultimo.base.rA;
+  const naCarteira = S.fgts * Math.pow(1 + r, anos);
+  const noFgts = S.fgts;                       // ~0% real
+  el.innerHTML = `Em ${anos} anos a ${pct(r)} reais, ${brl(S.fgts)} virariam <strong>${brlMil(naCarteira)}</strong> na sua carteira. ` +
+    `No FGTS, rendendo perto de 0% real, continuam valendo ${brlMil(noFgts)} em poder de compra: ` +
+    `o custo de oportunidade é de <strong>${brlMil(naCarteira - noFgts)}</strong>. ` +
+    `Esse saldo <strong>não entra</strong> na simulação — ele não é liquidez que você possa usar para as metas.`;
 }
 
 /* ---------- testes de estresse ---------- */
 const ESTRESSES = [
-  {id:'cedo',  nome:'Parar 5 anos antes',  txt:'46% dos aposentados pararam antes do que planejaram, e 76% deles por motivo fora do próprio controle: saúde, demissão, cuidar de alguém.'},
+  {id:'cedo',  nome:'Parar 5 anos antes',  txt:'Nos EUA, 46% dos aposentados pararam antes do que planejaram, e 76% deles por motivo fora do próprio controle: saúde, demissão, cuidar de alguém (EBRI 2026 ⚠️ — não há dado brasileiro equivalente).'},
   {id:'crash', nome:'Queda de 30% logo no começo', txt:'Risco de sequência: a mesma média de retorno machuca muito mais quando o tombo vem nos primeiros anos de saque. É por isso que a média não basta.'},
   {id:'renda', nome:'18 meses sem renda',   txt:'A reserva de emergência é consumida primeiro; só depois a carteira. Os aportes param no período.'}
 ];
@@ -1775,6 +1866,11 @@ function pintarEstresse(){
     b.setAttribute('aria-pressed', b.dataset.estresse === estresse ? 'true' : 'false'));
   const t = ESTRESSES.find(x => x.id === estresse);
   const p = document.getElementById('resEstresse');
+  if(t && opcoesEstresse(aplicarEstresse(S)).naoSeAplica){
+    p.innerHTML = `<strong>${t.nome}:</strong> este teste não se aplica ao seu caso — faltam menos de 19 meses para você parar de trabalhar, então não há janela de acumulação para interromper.` +
+      ` <button type="button" class="btn" data-estresse="" style="margin-top:8px">Desligar o teste</button>`;
+    return;
+  }
   if(!t){ p.textContent = 'Nenhum teste ativo. Cada um mostra o que acontece com o plano num cenário ruim específico.'; return; }
   const b = ultimo.base;
   p.innerHTML = `<strong>${t.nome}:</strong> ${t.txt}<br>` +
@@ -1791,10 +1887,13 @@ function detalharMetas(){
   if(!ultimo || !S.metas.length) return;
   const refA = ultimo.base.idadeEsgota;
   const refFim = ultimo.base.serie[ultimo.base.N];
+  const st = aplicarEstresse(S), opts = opcoesEstresse(st);
   S.metas.forEach((m,i) => {
     if(!m.ativa) return;
     const metas = S.metas.map((x,j) => j===i ? {...x, ativa:false} : x);
-    const r = simular(entradaCenario({...S, metas}, CENARIOS[1]), opcoesEstresse(S));
+    // o contrafactual tem de rodar NO MESMO cenário da referência: com o teste de estresse
+    // ligado, comparar com S puro media o deslocamento de 5 anos, não a meta
+    const r = simular(entradaCenario({...st, metas}, CENARIOS[1]), opts);
     if(refA != null && r.idadeEsgota != null){
       ultimo.resumo[i].custoMeses = Math.round((r.idadeEsgota - refA) * 12);
     } else if(refA == null && r.idadeEsgota == null){
@@ -1813,6 +1912,8 @@ try { localStorage.setItem(CHAVE+':sonda','1'); localStorage.removeItem(CHAVE+':
 catch(_) { temStorage = false; }
 
 function statusDados(txt){ document.getElementById('statusDados').textContent = txt; }
+/* O painel de estado dos dados tem role="status" no markup: é o único retorno de
+   "Importar", "Salvar" e "Apagar", e precisa chegar a quem usa leitor de tela. */
 
 function salvar(){
   if(!temStorage){ statusDados('Este navegador não deixa salvar nada nesta página (modo anônimo ou armazenamento bloqueado). Use Exportar JSON.'); return; }
@@ -1834,6 +1935,23 @@ function carregarSalvo(){
   return false;
 }
 
+/** Limites de sanidade por campo. Sem isto um import (ou um teclado distraído) põe
+    IPCA de 9.999% ou alíquota de 500% no modelo e o card passa a exibir três
+    afirmações contraditórias ao mesmo tempo. */
+const LIMITES = {
+  idadeAtual:[18,80], idadeAposentadoria:[18,95], idadeHorizonte:[30,115], inssIdade:[40,85],
+  patrimonio:[0,1e9], reservaValor:[0,1e9], aporteMensal:[0,1e8], aporteExtraDezembro:[0,1e8],
+  fgts:[0,1e9], gastoEssencial:[0,1e8], gastoDiscricionario:[0,1e8], inssValor:[0,1e7],
+  saudeMensalidade:[0,1e6], irpfIsencao:[0,1e6],
+  ipca:[0,0.5], spread:[0,0.5], custodia:[0,0.1], taxaAdm:[0,0.1], prudencia:[0,0.15],
+  aliqIR:[0,0.5], irpfAliquota:[0,0.5], quedaTaxaDecumulacao:[0,0.1],
+  crescimentoAporteReal:[-0.1,0.2], declinioDiscricionario:[0,0.05],
+  saudeInflacaoReal:[0,0.15], saudeFatorFaixa:[1,3], saudeDegrau59:[1,6],
+  inssHaircut:[0,1], inssDeriva:[-0.02,0.02], reservaRetornoReal:[-0.02,0.1],
+  fracaoBaseInicial:[0,1]
+};
+const limitar = (k,v) => { const L = LIMITES[k]; return L ? Math.min(Math.max(v,L[0]),L[1]) : v; };
+
 /** valida contra o schema do EXEMPLO: campo desconhecido é descartado, tipo errado reprova */
 function validar(txt){
   let o;
@@ -1847,7 +1965,7 @@ function validar(txt){
     const esp = typeof EXEMPLO[k], got = typeof o[k];
     if(esp !== got) return {ok:false, erro:`o campo "${k}" deveria ser ${esp}`};
     if(esp === 'number' && !isFinite(o[k])) return {ok:false, erro:`o campo "${k}" não é um número finito`};
-    d[k] = o[k];
+    d[k] = esp === 'number' ? limitar(k, o[k]) : o[k];
   }
   if('metas' in o){
     if(!Array.isArray(o.metas)) return {ok:false, erro:'"metas" deveria ser uma lista'};
@@ -1855,8 +1973,9 @@ function validar(txt){
     d.metas = [];
     for(const m of o.metas){
       if(!m || typeof m !== 'object') return {ok:false, erro:'uma das metas não é um objeto'};
-      if(!(m.camada in CAMADAS)) return {ok:false, erro:`camada desconhecida: ${m.camada}`};
-      if(!(m.tipo in TIPOS)) return {ok:false, erro:`tipo desconhecido: ${m.tipo}`};
+      const tem = (o,k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o,k);
+      if(!tem(CAMADAS, m.camada)) return {ok:false, erro:`camada desconhecida: ${String(m.camada)}`};
+      if(!tem(TIPOS, m.tipo))     return {ok:false, erro:`tipo desconhecido: ${String(m.tipo)}`};
       if(!isFinite(m.valorHoje) || !isFinite(m.idadeAlvo)) return {ok:false, erro:`valores inválidos na meta "${m.nome}"`};
       const lim = {ativa:m.ativa !== false, nome:String(m.nome||'Meta').slice(0,40), camada:m.camada, tipo:m.tipo,
         valorHoje:Math.max(0,+m.valorHoje), idadeAlvo:Math.max(0,+m.idadeAlvo),
@@ -1914,6 +2033,12 @@ async function copiar(texto){
   catch(_){ statusDados('Não consegui gerar o arquivo nem copiar. Use "Salvar neste navegador" por ora.'); }
 }
 
+/* ---------- anúncio para leitor de tela ---------- */
+/* O range nativo já anuncia o próprio aria-valuetext a cada seta. Uma frase de 25 palavras
+   por tecla em cima disso é verborragia: espera parar de mexer. */
+let tAnuncio = 0;
+function anunciarDepois(){ clearTimeout(tAnuncio); tAnuncio = setTimeout(anunciar, 700); }
+
 /* ---------- tema ---------- */
 function aplicarTema(t){
   if(t === 'auto') document.documentElement.removeAttribute('data-tema');
@@ -1924,10 +2049,23 @@ function aplicarTema(t){
 }
 
 /* ---------- card sticky: WCAG 2.4.11 ---------- */
+/* A 390x640 o card media 531px — 83% da viewport — e 42 controles ficavam impossíveis de
+   alcançar com Tab, porque não sobrava para onde rolar. Acima de 35% da altura ele colapsa
+   para o número-herói. A decisão é tomada sempre sobre a altura NATURAL (sem a classe),
+   senão colapsar deixaria o card baixo, o card baixo mandaria expandir, e assim para sempre. */
+let medindo = false;
 function medirSticky(){
+  if(medindo) return;
+  medindo = true;
   const r = document.getElementById('resultado');
-  document.documentElement.style.setProperty('--sticky-h', Math.ceil(r.getBoundingClientRect().height) + 'px');
+  r.classList.remove('compacto');
+  const natural = r.getBoundingClientRect().height;
+  r.classList.toggle('compacto', natural > innerHeight * 0.35);
+  document.documentElement.style.setProperty('--sticky-h',
+    Math.ceil(r.getBoundingClientRect().height) + 'px');
+  requestAnimationFrame(() => { medindo = false; });
 }
+addEventListener('resize', medirSticky);
 
 /* ---------- eventos ---------- */
 function ligarEventos(){
@@ -1954,7 +2092,6 @@ function ligarEventos(){
 
     if('estresse' in t.dataset){
       estresse = t.dataset.estresse || null;
-      if(estresse === '') estresse = null;
       recalcular(); anunciar(); return;
     }
 
@@ -1967,6 +2104,7 @@ function ligarEventos(){
       recalcular(); anunciar(); return;
     }
     if(t.dataset.chip){
+      if(!rascunho) return;
       rascunho[t.dataset.chip] = t.dataset.valor;
       pintarChips(t.dataset.chip, t.dataset.valor);
       visFolha(); return;
@@ -2116,11 +2254,14 @@ function autotestes(){
   }
   // 12. invariantes da cascata
   {
-    const e = E(), r = simular(e), c = alocacaoEmCascata(e, r);
+    const e = E(), r = simular(e), c = alocacaoEmCascata(e, r, taxaEfetiva(e));
     const faixa = c.passivos.every(p => p.fr >= -1e-9 && p.fr <= 1+1e-9);
-    const soma = Math.abs(c.somaAlocado - (c.somaPv - c.passivos.reduce((s,p)=>s+(p.pv-p.alocado),0))) < 1;
-    ok('Cascata: 0 ≤ FR ≤ 1 para toda meta e as somas fecham', faixa && soma,
-       `FR total ${Math.round(c.frTotal*100)}%, sobra ${brl(c.sobra)}`);
+    // conservação: tudo o que foi alocado mais a sobra tem de dar os recursos disponíveis.
+    // (A versão anterior comparava somaAlocado consigo mesmo e passava com qualquer código.)
+    const conserva = Math.abs((c.somaAlocado + c.sobra) - c.recursos) < 1;
+    const naoAloca = c.somaAlocado <= c.recursos + 1;
+    ok('Cascata: 0 ≤ FR ≤ 1 e alocado + sobra = recursos', faixa && conserva && naoAloca,
+       `alocado ${brl(c.somaAlocado)} + sobra ${brl(c.sobra)} = recursos ${brl(c.recursos)}; FR total ${Math.round(c.frTotal*100)}%`);
   }
   // 13. come-cotas < direto ≤ isento
   {
@@ -2151,7 +2292,11 @@ function autotestes(){
     }
     ok('Saldo final é monotônico na idade de aposentadoria', viol === 0, `${viol} degraus em 181 passos mensais`);
   }
-  // 16. o declínio do discricionário não toca a linha de saúde
+  // 16b. o arquivo roda em modo estrito (a diretiva do topo do motor vale para o script inteiro)
+  ok('O script roda em modo estrito', (function(){ return this === undefined; })(),
+     'em sloppy mode `this` num chamado simples seria o window');
+
+  // 17. o declínio do discricionário não toca a linha de saúde
   {
     const e = E({metas:[], inssValor:0, gastoDiscricionario:2000, declinioDiscricionario:0.01,
                  saudeMensalidade:800, idadeAposentadoria:65, idadeHorizonte:95});
