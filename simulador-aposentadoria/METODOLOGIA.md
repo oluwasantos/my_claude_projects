@@ -21,12 +21,15 @@ Legenda de confiança: ✅ confirmado · ⚠️ estimativa · ❓ não achei fon
 > | Teto do INSS | Portaria Interministerial MPS/MF nº 13, de 9/1/2026 | R$ 8.475,55 | 22/dez/2026 |
 > | Tabela do IRPF | Receita Federal, incidência mensal | 4 faixas + Lei 15.270/2025 | atualizada em 27/4/2026 |
 > | Longevidade | IBGE, Tábuas Completas de Mortalidade 2024 | e(65) = 17,2 / 20,1 anos | 22/dez/2026 |
-> | Reajuste de plano de saúde | ANS, índice IRPI 2026 | teto de 5,11% (individual) | 22/dez/2026 |
+> | Reajuste de plano de saúde | ANS, nota técnica do IRPI 2026 | teto 5,11%; VDA 8,32% · VFE 2,04% · IVDA 5,34% | 22/dez/2026 |
+> | Faixas etárias do plano | ANS, Painel de Precificação (dados abertos), 35.651 notas técnicas | degrau dos 59 = +59,9% (mediana) | 22/dez/2026 |
+> | Parar antes do planejado | INSS, Boletim Estatístico da Previdência, concessões de 2024 | invalidez aos 53,56 contra 61,81 por idade | 22/dez/2026 |
 > | Motor da referência | bundle `app.min.js` da própria página | lido e transcrito | 22/dez/2026 |
 >
-> O que **continua** sem fonte primária está marcado ❓ no texto: o salto da faixa dos 59 anos,
-> a inflação médica do plano coletivo, o custo típico das metas de vida e os números do EBRI,
-> que são americanos. O relatório completo, com ~200 citações, está em [`pesquisa.md`](pesquisa.md).
+> O que **continua** sem fonte primária está marcado ❓ no texto: a inflação médica do plano
+> **coletivo** (o individual tem teto e série; o coletivo, nenhum dos dois), o custo de cuidado
+> de longa duração, e o texto literal da RN 563/2022. O custo das metas de vida virou **faixa
+> documentada** na seção das metas, não número único — e continua fora dos campos, em branco, de propósito. O relatório completo, com ~200 citações, está em [`pesquisa.md`](pesquisa.md).
 
 ---
 
@@ -203,12 +206,27 @@ viagem, carro e casamento, e está dito na tela. Padrões:
 |---|---|---|
 | Viagem, carro, casamento | 0 p.p. | ✅ por construção |
 | Educação, MBA | +1 a 2 p.p. | ⚠️ estimativa |
-| Saúde | +3 p.p. | ❓ sem série recente de VCMH |
+| Saúde | +2 p.p. | ⚠️ ver a seção da saúde: a decomposição da ANS põe o número líquido em ~1,1% |
 | Imóvel | 0 p.p. | ⚠️ o INCC e o IGMI-R divergem; a ferramenta não escolhe por você |
 
-**Não há benchmark brasileiro confiável de custo de meta.** Por isso os atalhos (Viagem,
-Carro, Casa, MBA, Casamento) abrem a folha com o valor **em branco**: inventar um número
-redondo seria fabricar dado.
+**Os atalhos (Viagem, Carro, Casa, MBA, Casamento) abrem a folha com o valor em branco**, e
+continuam assim de propósito. A pesquisa desta rodada foi atrás dos benchmarks e **reforçou** a
+decisão em vez de derrubá-la: o que existe são faixas largas, não um valor típico.
+
+#### Ordens de grandeza, para você conferir o seu número
+
+Isto é material de consulta, **não** entra em campo nenhum. A dispersão é o dado:
+
+| Meta | Faixa | Fonte e ressalva |
+|---|---|---|
+| **Imóvel** | R$ 10.100/m² na média nacional, mas de **R$ 6.090** (Aracaju) a **R$ 15.979** (Vitória) por m² entre as 22 capitais | ⚠️ Índice FipeZAP, informe de nov/2026. A base são **preços de anúncio**, não escrituras — o próprio informe avisa. Não reconferido nesta sessão: o link do PDF devolveu HTML |
+| **Carro** | 0 km de entrada R$ 68–90 mil; intermediário R$ 139–190 mil. Um exemplar de **3–5 anos vale 63–71%** do 0 km do mesmo código | ⚠️ Tabela Fipe de dez/2026, obtida num **espelho público da API**: a Fipe oficial bloqueia este ambiente (Cloudflare), e eu confirmei o bloqueio. Confira 2–3 valores no site oficial antes de usar |
+| **MBA** | **R$ 13–22 mil** (EAD de fundação pública) · **R$ 17–30 mil** (especialização de privada) · **R$ 85–105 mil** (executivo presencial de elite) | ⚠️ Tabelas das próprias escolas, 2026. Dispersão legítima de ~6×. **Não existe** pesquisa de preços de MBA no Brasil com metodologia publicada ❓ |
+| **Casamento** | Por convidados: **100 → R$ 25–40 mil**; **200 → R$ 50–120 mil**. Catering R$ 200–300 por convidado | ❓ As duas pesquisas do setor **discordam em 38%** (R$ 69 mil contra R$ 50 mil) e nenhuma publica amostra junto do número; uma delas se contradiz na própria página sobre o tamanho da amostra, e as duas são de portais que vendem ao setor nupcial. Use a faixa por convidado, não a média |
+| **Viagem internacional** | ❓ **não existe publicado** | Nem BCB, nem Embratur, nem MTur publicam gasto médio por viagem — só o agregado (US$ 23,4 bi de jan a nov/2026). Dividir pelo número de viagens dá absurdo, porque as duas séries medem coisas diferentes |
+
+O parcelado do MBA executivo embute cerca de **16%** sobre o à vista — se você for parcelar,
+é um custo que a meta precisa carregar.
 
 ### Regra de insuficiência — o que faz a prioridade decidir algo
 
@@ -317,24 +335,120 @@ produziria lixo com cara de precisão.
 ### Plano de saúde — 3 parâmetros, não 10 faixas ❓
 
 As 10 faixas da RN 63/2003 e a restrição do STJ são definidas **em relação à primeira faixa
-(0–18 anos)**, que você nunca pagou e não conhece. E não existe média nacional por faixa
-publicada para 2026. Pedir dez números que ninguém tem produz falsa precisão.
+(0–18 anos)**, que você nunca pagou e não conhece. Pedir dez números produz falsa precisão.
 
 Então, três parâmetros:
 
 | Parâmetro | Padrão | Confiança |
 |---|---|---|
 | Mensalidade de hoje | — | você sabe ✅ |
-| Salto na faixa dos 59 anos | 2,0× | ❓ O **único** ponto de dado localizado é de uma autogestão paulista (2008–2015): de R$ 3.988 para R$ 8.036, pouco mais que o dobro. Não há média nacional |
-| Inflação médica depois dos 60 | 3,0% acima do IPCA | ⚠️ **escolha**, agora com âncora oficial (abaixo) |
+| Fator por faixa (as nove anteriores) | **1,18×** | ✅ dado oficial (abaixo) |
+| Salto na faixa dos 59 anos | **1,6×** | ✅ dado oficial (abaixo) |
+| Inflação médica depois dos 60 | **2,0%** acima do IPCA | ⚠️ escolha, mas agora com três âncoras oficiais (abaixo) |
 
-Sobre a inflação médica: a ANS autorizou, para aniversários entre maio/2026 e abril/2027, um
-teto de **5,11%** nos planos **individuais e familiares** ✅ — calculado com IVDA de 5,34% e
-IPCA expurgado de 4,18%, o que embute cerca de **0,9% real** na fórmula da própria agência. É
-o menor índice desde 2000, com exceção de 2021. Mas esse teto **só vale para plano individual**;
-o coletivo empresarial e por adesão, que é a maior parte do mercado, não tem teto nenhum ❓ e
-sobe mais. O padrão de 3,0% é prudência para a fase em que você provavelmente não terá mais
-plano de empresa, não uma projeção — e está no campo, editável, com os dois números à vista.
+#### A inflação médica, decomposta pela própria ANS
+
+A nota técnica do **IRPI 2026** (ANS e Ministério da Fazenda) ✅ publica a conta inteira, e ela
+responde a pergunta que importa aqui — quanto do aumento do plano é **custo** e quanto é só a
+pessoa **mudando de faixa etária**:
+
+| Componente | Valor | O que é |
+|---|---|---|
+| **VDA** | 8,32% | Despesa assistencial média por beneficiário. **Inclui** a migração de faixa |
+| **FGE** | 0,83% | Fator de ganhos de eficiência, descontado |
+| **VFE** | 2,04% | **A migração de faixa etária**, descontada |
+| **IVDA** | 5,34% | O que sobra: custo sem faixa etária e sem ineficiência |
+| IPCA expurgado | 4,18% | O IPCA usado na fórmula |
+| **IRPI** | **5,11%** | O teto autorizado para planos individuais, 2026/27 |
+
+A definição do VFE, na letra da nota: *"descontar, do cálculo das despesas assistenciais, o
+aumento de despesa decorrente da simples mudança de faixa etária do beneficiário"*. A conta
+fecha: `(1,0832 / 1,0204) − 1 = 6,15%`, menos os 0,83 p.p. do FGE dá 5,32% ≈ IVDA; e
+`0,8 × 5,34% + 0,2 × 4,18% = 5,108%` ≈ IRPI.
+
+Daí saem três spreads reais, e **qual deles usar depende de como o modelo trata a idade**:
+
+| Âncora | Spread real | Quando usar |
+|---|---|---|
+| VDA bruta / IPCA | **+3,9%** | Só se o modelo **não** tiver faixas etárias |
+| IVDA / IPCA expurgado | **+1,1%** | Modelo com faixas etárias à parte — **é o caso daqui** |
+| IRPI / IPCA expurgado | **+0,9%** | O máximo que um plano **individual** pode subir |
+
+**Por isso o padrão caiu de 3,0% para 2,0%.** O motor já cobra os degraus de faixa etária até os
+59 e só então liga a inflação médica, então empilhar os 3,9% brutos em cima dos degraus contaria
+a migração de faixa duas vezes. O número honesto para esta estrutura é ~1,1%. Os 2,0% ficam
+**acima** disso de propósito, e isso é juízo declarado, não dado: o teto do IRPI só protege plano
+**individual**, e o coletivo por adesão — que é onde muita gente cai depois de sair da empresa —
+não tem teto nem série pública ❓.
+
+> O **VCMH/IESS**, que seria a série natural para isto, está **fechado atrás de paywall** desde
+> julho/2025: o último valor público é **12,7%**, dos 12 meses até set/2023. A série pública
+> (dez/2007 a set/2023) dá spread real médio de +8% a.a., mas é medida **sem estratificar por
+> idade**, numa carteira de planos individuais em *run-off* que envelhece rápido — ou seja, ela
+> também embute o efeito que aqui já está modelado à parte. Não serve de padrão para este motor.
+
+#### As faixas etárias, calculadas no microdado da ANS
+
+A versão anterior apoiava o salto dos 59 em **um** ponto de dado: uma autogestão paulista de
+2008–2015, onde a mensalidade ia de R$ 3.988 para R$ 8.036 — pouco mais que o dobro, daí o padrão
+de 2,0×. Era o que havia sem acesso à rede.
+
+Com a rede liberada deu para ir à fonte: o **Painel de Precificação** da ANS, no Portal de Dados
+Abertos ✅, publica o Valor Comercial da Mensalidade (VCM) de **cada nota técnica registrada na
+agência**, por faixa etária e por mês. São 2,57 GB, série de dez/2013 a jun/2026. A razão entre
+faixas foi calculada **dentro de cada nota técnica** — nunca entre produtos diferentes, o que
+misturaria composição de carteira com preço:
+
+| Degrau | Mediana | | Degrau | Mediana |
+|---|---|---|---|---|
+| 0-18 → 19-23 | +20,4% | | 39-43 → 44-48 | +21,8% |
+| 19-23 → 24-28 | +19,0% | | 44-48 → 49-53 | +17,6% |
+| 24-28 → 29-33 | +14,5% | | 49-53 → 54-58 | +24,5% |
+| 29-33 → 34-38 | +9,1% | | **54-58 → 59+** | **+59,9%** |
+| 34-38 → 39-43 | +15,0% | | **produto dos nove** | **5,869×** |
+
+`n = 35.651` notas técnicas ativas em jun/2026. Para o degrau dos 59: média +52,7%, p10 +25,0%,
+p25 +37,7%, p75 +68,4%, p90 +75,0%.
+
+**Isto mudou dois padrões:**
+
+- **Salto dos 59: 2,0× → 1,6×.** A mediana real é +59,9%, não +100%. De quebra, derruba também o
+  número de **+43,6%** que circula na imprensa: ele vem do Painel de **2015**, e subestima o salto
+  em 17 pontos.
+- **Fator por faixa: 1,15× → 1,18×.** O produto dos oito degraus até os 58 é 3,670×, cuja média
+  geométrica dá **+17,65%** por faixa.
+
+**O teto do campo (2,45×) é derivado da lei, não escolhido.** A norma não limita degrau nenhum
+isoladamente; limita dois acumulados. Chamando `A` a variação acumulada da 1ª à 7ª faixa e `B` a
+da 7ª à 10ª: `A · B ≤ 6` (última faixa no máximo 6× a primeira) e `B ≤ A` (a segunda metade não
+pode variar mais que a primeira). Das duas sai `B² ≤ A · B ≤ 6`, logo **`B ≤ √6 ≈ 2,4495`** — e
+esse é o máximo matematicamente possível para o salto dos 59 isolado, com os degraus de 49 e 54
+zerados. Com os degraus típicos, o máximo legal cai para +67,3%.
+
+E o mercado opera **colado** nesse limite: a razão mediana entre a 10ª e a 1ª faixa é **5,990×**
+contra um teto de 6×, com 69,6% das notas em 5,9 ou mais; e o p90 da acumulada 7ª→10ª é **2,449**,
+que é exatamente √6. Ou seja, o inciso II é o que de fato desenha as tabelas brasileiras.
+
+> **Norma vigente:** as faixas estão na **RN ANS nº 563, de 15/12/2022**, em vigor desde
+> 01/02/2023 — o próprio dicionário de dados da ANS ✅ registra que "as faixas etárias da NTRP
+> seguem o determinado pelo Art. 2º da Resolução Normativa ANS Nº 563". A **RN 63/2003**, citada
+> na versão anterior deste documento, rege apenas os contratos de 01/01/2004 a 31/01/2023; a RN 563
+> manteve as mesmas dez faixas e os mesmos dois limites. Depois dos 59 não há mais degrau por
+> idade: **Estatuto da Pessoa Idosa** (Lei 10.741/2003, renomeada pela Lei 14.423/2022), art. 15, §3º.
+> O texto literal da RN 563 ❓ não foi lido — o portal de legislação da ANS devolve 403 a qualquer
+> cliente que não seja navegador; o conteúdo vem do dicionário de dados da própria agência.
+
+#### Efeito das três mudanças no exemplo da tela
+
+| Mudança | Sobra ao fim | Taxa de retirada |
+|---|---|---|
+| Antes | R$ 149 mil | 4,69% |
+| Inflação médica 3,0% → 2,0% | R$ 187 mil | 4,60% |
+| Faixas 1,15×/2,0× → 1,18×/1,6× | **R$ 209 mil** | **4,38%** |
+
+As três empurram para o mesmo lado, e vale dizer por quê sem rodeios: **a versão anterior era
+pessimista no plano de saúde**, porque empilhava um salto de faixa acima do mercado com uma
+inflação médica que já continha o efeito da própria mudança de faixa.
 
 Regra estrutural: até os 59 o custo sobe por degraus de faixa etária (RN 63) ✅; **a partir
 dos 60 o reajuste por idade é proibido** (Estatuto do Idoso) ✅ e sobra a inflação médica.

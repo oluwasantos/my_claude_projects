@@ -977,7 +977,7 @@ const EXEMPLO = {
   fgts: 40000,
   modo: 'duracao',
   gastoEssencial: 4500, gastoDiscricionario: 1800, declinioDiscricionario: 0.01,
-  saudeMensalidade: 700, saudeFatorFaixa: 1.15, saudeDegrau59: 2.0, saudeInflacaoReal: 0.03,
+  saudeMensalidade: 700, saudeFatorFaixa: 1.18, saudeDegrau59: 1.6, saudeInflacaoReal: 0.02,
   inssValor: 4000, inssIdade: 65, inssHaircut: 1.0, inssDeriva: 0,
   ipca: 0.045, spread: 0.0718, custodia: 0.002, taxaAdm: 0,
   envelope: 'direto', aliqIR: 0.15, prudencia: 0.020, quedaTaxaDecumulacao: 0.005,
@@ -1083,7 +1083,7 @@ const GRUPOS = {
   grpVoce:[
     {k:'idadeAtual',label:'Minha idade hoje',tipo:'idade',min:18,max:80},
     {k:'idadeAposentadoria',label:'Quero parar de trabalhar aos',tipo:'idade',min:30,max:85,
-     ajuda:'Nos EUA, 46% dos aposentados pararam antes do que planejaram, e 76% deles por motivo fora do próprio controle — saúde, demissão, cuidar de alguém (EBRI 2026 ⚠️; o mesmo instituto publica 60% noutra pesquisa, e não há dado brasileiro equivalente). Vale testar o cenário de parar 5 anos antes.'},
+     ajuda:'No Brasil ninguém pergunta ao aposentado se ele parou antes do que queria, mas o INSS registra quando isso acontece: quem se aposenta por invalidez para em média aos 53,6 anos, contra 61,8 de quem se aposenta por idade — 8 anos antes, e 10 olhando só o urbano (Boletim Estatístico da Previdência, concessões de 2024 ✅). Vale testar o cenário de parar 5 anos antes.'},
     {k:'idadeHorizonte',label:'Planejar até os',tipo:'idade',min:70,max:110,
      ajuda:'Tábua do IBGE de 2024 ✅: quem chega aos 65 vive em média até 82 (homens) ou 85 (mulheres). Mas a tábua termina aos 90 e 20% dos homens e 34% das mulheres ainda estão vivos lá. 95 é escolha de margem, não cálculo — e cobre uma cauda que o IBGE nem tabula.'},
     {k:'patrimonio',label:'Patrimônio já investido',tipo:'moeda',esc:'dinheiroGrande',
@@ -1114,10 +1114,10 @@ const GRUPOS = {
   grpSaude:[
     {k:'saudeMensalidade',label:'Mensalidade do plano hoje',tipo:'moeda',esc:'dinheiroMes',
      ajuda:'Zero se você não tem plano. Os degraus são projetados a partir do que você paga agora.'},
-    {k:'saudeDegrau59',label:'Salto na faixa dos 59 anos',tipo:'fator',min:1,max:4,
-     ajuda:'O único dado existente é de uma autogestão paulista (2008–2015): de R$ 3.988 para R$ 8.036, pouco mais que o dobro. Não há média nacional publicada.'},
+    {k:'saudeDegrau59',label:'Salto na faixa dos 59 anos',tipo:'fator',min:1,max:2.45,
+     ajuda:'Quanto a mensalidade pula de uma vez na última faixa etária. Agora é dado oficial, não estimativa: calculei a razão dentro de cada uma das 35.651 notas técnicas ativas em jun/2026 no Painel de Precificação da ANS ✅ e a mediana é +59,9% (p25 +37,7%, p75 +68,4%) — daí o padrão de 1,6×. O número de +43% que circula na imprensa vem do painel de 2015 e subestima o salto em 17 pontos. O campo trava em 2,45× porque esse é o máximo que a lei permite: a RN 563/2022 limita a última faixa a 6× a primeira e exige que a variação acumulada da 7ª à 10ª não passe a da 1ª à 7ª, e de A·B ≤ 6 com B ≤ A sai B ≤ √6. Depois dos 59 não há mais salto por idade — Estatuto da Pessoa Idosa, art. 15, §3º.'},
     {k:'saudeInflacaoReal',label:'Inflação médica depois dos 60',tipo:'pct',step:0.5,min:0,max:8,
-     ajuda:'Acima do IPCA, e é escolha sua, não dado. Âncora oficial: para 2026/27 a ANS autorizou no máximo 5,11% nos planos individuais, com IPCA expurgado de 4,18% na própria fórmula dela — cerca de 0,9% real ✅. Mas esse teto só vale para plano individual; o coletivo empresarial, que é a maioria, não tem teto nenhum e sobe mais ❓. O padrão de 3% é prudência para a fase em que você provavelmente não terá mais plano de empresa.'}
+     ajuda:'Acima do IPCA, e aplicada só a partir dos 60, quando o reajuste por idade já é proibido. A nota técnica do IRPI 2026 da ANS ✅ decompõe o custo e dá três âncoras: a despesa bruta por beneficiário subiu 8,32% (3,9% real), mas 2,04 p.p. disso é só gente mudando de faixa etária — que esta ferramenta já cobra à parte, nos degraus, e somar de novo seria contar duas vezes. Tirando faixa etária e ganho de eficiência sobram 5,34% (1,1% real), e o teto que um plano individual pode subir é 5,11% (0,9% real). O padrão de 2% fica acima do número oficial de propósito: aquele teto só vale para plano individual, e o coletivo não tem teto nem série pública ❓.'}
   ],
   grpFgts:[
     {k:'fgts',label:'Saldo do FGTS',tipo:'moeda',esc:'dinheiroMedio',
@@ -1902,7 +1902,7 @@ function pintarFgts(){
 
 /* ---------- testes de estresse ---------- */
 const ESTRESSES = [
-  {id:'cedo',  nome:'Parar 5 anos antes',  txt:'Nos EUA, 46% dos aposentados pararam antes do que planejaram, e 76% deles por motivo fora do próprio controle: saúde, demissão, cuidar de alguém (EBRI 2026 ⚠️ — não há dado brasileiro equivalente).'},
+  {id:'cedo',  nome:'Parar 5 anos antes',  txt:'Quem se aposenta por invalidez no Brasil para em média aos 53,6 anos, contra 61,8 de quem se aposenta por idade: 8 anos antes, 10 no meio urbano (INSS, concessões de 2024 ✅). Foram 3,8 milhões de benefícios por incapacidade concedidos em 2024.'},
   {id:'crash', nome:'Queda de 30% logo no começo', txt:'Risco de sequência: a mesma média de retorno machuca muito mais quando o tombo vem nos primeiros anos de saque. É por isso que a média não basta.'},
   {id:'renda', nome:'18 meses sem renda',   txt:'A reserva de emergência é consumida primeiro; só depois a carteira. Os aportes param no período.'}
 ];

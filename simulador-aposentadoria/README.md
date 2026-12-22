@@ -81,15 +81,19 @@ Todo número de contexto está marcado em `METODOLOGIA.md` com ✅ confirmado, �
 - Juro real contratado de 7,18% — Tesouro IPCA+ 2055, taxa de compra de 21/dez/2026, arquivo
   oficial do Tesouro Transparente ✅. A curva está **corcunda**, não invertida: 2029 a 7,05%,
   pico em 2032/2035 a 7,47%, ponta longa de volta a 7,18%
-- "46% dos aposentados param antes do que planejaram, 76% deles por motivo fora do próprio
-  controle" — EBRI 2026, **dado americano** ⚠️. O mesmo instituto publica 60% noutra pesquisa,
-  e não há equivalente brasileiro ❓. Aparece na tela como alerta, não como previsão
+- Parar antes do planejado: agora é **dado brasileiro** ✅. Quem se aposenta por invalidez para
+  em média aos **53,56 anos**, contra **61,81** de quem se aposenta por idade — 8 anos antes, 10
+  no urbano (INSS, concessões de 2024). O número do EBRI que estava aqui **saiu**: os "76% por
+  motivo fora do controle" não existem na fonte, são a soma de duas respostas que se sobrepõem
 - Teto do INSS R$ 8.475,55 — dez/2026; os valores de 2027 saem em janeiro ⚠️
 - Isenção de IRPF de R$ 5.000/mês — Lei 15.270/2025 ⚠️
-- Salto do plano de saúde na faixa dos 59 anos — **um único** ponto de dado, de uma autogestão
-  paulista de 2008–2015 ❓
-- Inflação médica do plano **coletivo** — a ANS limita só o individual (5,11% em 2026 ✅, cerca
-  de 0,9% real); o coletivo não tem teto e não há série pública ❓
+- Salto do plano de saúde na faixa dos 59 anos — agora ✅: **+59,9%** de mediana, calculado nas
+  35.651 notas técnicas ativas do Painel de Precificação da ANS (jun/2026). O padrão caiu de
+  2,0× para 1,6×, e o campo trava em 2,45×, que é o máximo que a lei permite
+- Inflação médica do plano **coletivo** — continua ❓, e a busca foi feita: o VCMH/IESS, que seria
+  a série natural, está atrás de paywall desde jul/2025 (último valor público: 12,7%, até set/2023).
+  A ANS limita só o individual (5,11% em 2026 ✅, cerca de 0,9% real). O padrão caiu de 3,0% para
+  **2,0%**: os 3,9% brutos da ANS embutem a mudança de faixa etária, que aqui já é cobrada à parte
 - Custo das metas — **não há benchmark brasileiro confiável**, por isso os atalhos abrem com o
   valor em branco ❓
 
