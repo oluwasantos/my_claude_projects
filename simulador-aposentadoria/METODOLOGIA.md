@@ -122,7 +122,7 @@ ganho tributável = saldo − base
 |---|---|
 | Título direto (Tesouro, CDB) | Só no saque. **15%** acima de 720 dias (tabela regressiva 22,5/20/17,5/15) ✅ |
 | Isento (LCI, LCA, CRI, CRA, debênture incentivada) | Nunca ✅ |
-| Fundo com come-cotas | **15% por evento**, a cada seis meses ✅. Na vida real os eventos são o último dia útil de maio e de novembro; o motor usa a cadência semestral a partir do mês de início, sem calendário |
+| Fundo com come-cotas | **15% por evento**, no último dia útil de **maio e de novembro** ✅, com o calendário de verdade: o motor sabe em que mês do ano a simulação começa e põe o imposto nos meses certos. A versão anterior contava seis meses a partir de hoje, o que acertava o espaçamento e errava a fase — aberto em julho, o imposto caía em dezembro e junho |
 
 Come-cotas, contabilidade correta:
 
@@ -612,7 +612,7 @@ patrimônio final. É por isso que taxa de administração é campo separado da 
 ## 14. Autotestes
 
 `?teste=1` renderiza um painel de aprovado/reprovado — não `console.log`, que ninguém abre.
-São **19** casos.
+São **20** casos.
 O rodapé mostra o placar permanentemente, e ele é calculado rodando os testes de verdade a
 cada carregamento.
 
@@ -631,10 +631,11 @@ cada carregamento.
 | 13 | Come-cotas < título direto ≤ isento | Com o custo medido nos seus parâmetros |
 | 14 | Import de JSON | 6 formatos malformados recusados, válido aceito |
 | 15 | Monotonicidade na idade de aposentadoria | 181 passos mensais, zero degraus — a rampa de transição funciona |
-| 16 | **IRPF bate com a Receita** | A R$ 5.000 o imposto é R$ 312,89 e a redução publicada é exatamente R$ 312,89; a R$ 7.350 a redução zerou; no teto do INSS aos 65 o imposto é R$ 627,82 |
-| 17 | **A transição do IRPF é contínua** | Varre R$ 4.900–7.500 de R$ 10 em R$ 10 e exige que nenhum passo salte mais que R$ 5. Um modelo de degrau saltaria R$ 1.375 |
-| 18 | O script roda em modo estrito | `this === undefined` num chamado simples |
-| 19 | Declínio do gasto não cancela a saúde | As duas linhas são independentes |
+| 16 | **Come-cotas cai em maio e novembro** | Roda os 12 meses de partida. Detecta o imposto pelo comportamento da série de saldo — sem aporte nem gasto, o mês que cresce menos é o mês em que o imposto saiu — e compara com um oráculo escrito à mão a partir do calendário. Não espelha a fórmula do motor |
+| 17 | **IRPF bate com a Receita** | A R$ 5.000 o imposto é R$ 312,89 e a redução publicada é exatamente R$ 312,89; a R$ 7.350 a redução zerou; no teto do INSS aos 65 o imposto é R$ 627,82 |
+| 18 | **A transição do IRPF é contínua** | Varre R$ 4.900–7.500 de R$ 10 em R$ 10 e exige que nenhum passo salte mais que R$ 5. Um modelo de degrau saltaria R$ 1.375 |
+| 19 | O script roda em modo estrito | `this === undefined` num chamado simples |
+| 20 | Declínio do gasto não cancela a saúde | As duas linhas são independentes |
 
 ---
 

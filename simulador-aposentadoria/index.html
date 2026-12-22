@@ -574,6 +574,13 @@ function simular(e, opts = {}) {
   const rD = rA - (e.quedaTaxaDecumulacao ?? 0.005);              // decumulação
   const ipcaM = mensal(e.ipca);
 
+  /* Mês do calendário em que a simulação começa, 1 = janeiro. O come-cotas cai no último
+     dia útil de MAIO e de NOVEMBRO, datas fixas do calendário — não "seis meses a partir de
+     hoje". Sem isto o espaçamento semestral ficava certo e a fase ficava errada: quem abrisse
+     a ferramenta em julho veria o imposto cair em dezembro e junho. O padrão é o mês corrente;
+     os autotestes passam um valor fixo para continuarem determinísticos. */
+  const mesInicial = e.mesInicial ?? (new Date().getMonth() + 1);
+
   const N          = Math.round((e.idadeHorizonte - e.idadeAtual) * 12);
   const mAposent   = Math.round((e.idadeAposentadoria - e.idadeAtual) * 12);
   const transicao  = 60;                                          // 5 anos de rampa
@@ -669,8 +676,9 @@ function simular(e, opts = {}) {
       }
     }
 
-    /* 3. come-cotas (maio e novembro) */
-    if (e.envelope === 'comecotas' && (m % 12 === 5 || m % 12 === 11)) {
+    /* 3. come-cotas: último dia útil de maio e de novembro */
+    const mesDoAno = ((mesInicial - 1 + m) % 12) + 1;
+    if (e.envelope === 'comecotas' && (mesDoAno === 5 || mesDoAno === 11)) {
       const ganho = Math.max(0, saldo - base);
       if (ganho > 0) {
         const ir = e.aliqIR * ganho;
@@ -2334,6 +2342,39 @@ function autotestes(){
     }
     ok('Saldo final é monotônico na idade de aposentadoria', viol === 0, `${viol} degraus em 181 passos mensais`);
   }
+  // 15b. o come-cotas cai em maio e novembro do calendário, não "seis meses a partir de hoje"
+  {
+    const E = {idadeAtual:40, idadeAposentadoria:45, idadeHorizonte:46, patrimonio:500000,
+      fracaoBaseInicial:1, reserva:{valor:0,retornoReal:0}, aporteMensal:0,
+      crescimentoAporteReal:0, aporteExtraDezembro:0, gastoEssencial:0, gastoDiscricionario:0,
+      declinioDiscricionario:0, saude:{mensalidadeHoje:0,fatorPorFaixa:1,fatorDegrau59:1,inflacaoMedicaReal:0},
+      inss:{valorMensal:0,idadeInicio:99,haircut:1,derivaReal:0}, irpf:{}, ipca:0.045, spread:0.07,
+      custodia:0, taxaAdm:0, prudencia:0, aliqIR:0.15, envelope:'comecotas',
+      quedaTaxaDecumulacao:0, metas:[]};
+    /* Oráculo escrito à mão a partir do calendário: começando no mês X, quantos meses até o
+       primeiro maio-ou-novembro. Não deriva do código — é a resposta de olhar um calendário. */
+    const ate = {1:4, 2:3, 3:2, 4:1, 5:6, 6:5, 7:4, 8:3, 9:2, 10:1, 11:6, 12:5};
+    let erros = [], primeiros = [];
+    for(let mi = 1; mi <= 12; mi++){
+      const serie = simular({...E, mesInicial:mi}).serie;
+      /* detecta o imposto pelo comportamento: sem aporte e sem gasto o saldo cresce sempre à
+         mesma taxa, e o mês em que cresce menos é o mês em que o come-cotas levou a sua parte */
+      const cresc = [];
+      for(let m = 1; m <= 60; m++) cresc.push(serie[m] / serie[m-1] - 1);
+      const normal = Math.max(...cresc);
+      const cobrados = [];
+      for(let m = 1; m <= 60; m++) if(cresc[m-1] < normal - 1e-9) cobrados.push(m);
+      const espacos = new Set(cobrados.slice(1).map((v,i) => v - cobrados[i]));
+      primeiros.push(cobrados[0]);
+      if(cobrados[0] !== ate[mi] || espacos.size !== 1 || !espacos.has(6))
+        erros.push(`mês ${mi}: 1º em m=${cobrados[0]}, esperado ${ate[mi]}`);
+    }
+    ok('Come-cotas cai em maio e novembro, comece a simulação quando começar',
+       erros.length === 0,
+       erros.length ? erros.join(' · ')
+         : `12 meses de partida testados; o 1º come-cotas cai em m=${primeiros.join(',')} e dali de 6 em 6`);
+  }
+
   // 16a. a tabela do IRPF bate com os números que a própria Receita publica
   {
     const a = irpfRenda(5000, 60, {});                       // redução zera o imposto

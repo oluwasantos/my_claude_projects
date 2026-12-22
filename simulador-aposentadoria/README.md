@@ -41,7 +41,7 @@ Nenhum número financeiro de ninguém entra no repositório.
 
 ### Autotestes
 
-`index.html?teste=1` roda 19 casos e mostra aprovado/reprovado na tela. O rodapé exibe o
+`index.html?teste=1` roda 20 casos e mostra aprovado/reprovado na tela. O rodapé exibe o
 placar em toda visita — ele não é um texto fixo, é o resultado de rodar os testes no
 carregamento.
 
@@ -103,4 +103,4 @@ sobrou sem fonte está marcado ❓ e é o que você deve conferir antes de decid
 
 Versão 1, pronta para uso. Feita a partir de uma pesquisa de seis frentes, de um plano
 revisado por dois críticos adversariais (que derrubaram a primeira versão inteira) e de
-19 autotestes que rodam a cada carregamento.
+20 autotestes que rodam a cada carregamento.
