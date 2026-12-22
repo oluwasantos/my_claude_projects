@@ -1,0 +1,2189 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de aposentadoria e metas de vida</title>
+<meta name="description" content="Simulador de independência financeira em reais de hoje, com imposto de renda brasileiro, INSS, plano de saúde por faixa etária e as metas de vida na mesma linha do tempo.">
+<style>
+/* ============================ tema ============================ */
+:root{
+  --bg:#F7F8F7; --surface:#FFFFFF; --surface-2:#F1F4F3;
+  --ink:#121D1B; --muted:#5B6B68; --line:#DFE4E2; --line-forte:#C4CCCA;
+  --accent:#0F766E; --accent-ink:#0B5B55; --accent-fraco:#D7EAE7;
+  --meta:#B45309; --meta-fraco:#FBE8CF;
+  --alerta:#9A3412; --ok:#15803D;
+  --faixa:#CFE6E3; --reserva:#64748B;
+  --sombra:0 1px 2px rgba(18,29,27,.06), 0 4px 16px rgba(18,29,27,.06);
+  --r:12px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-tema="claro"]){
+    --bg:#0D1413; --surface:#141F1D; --surface-2:#1B2826;
+    --ink:#E9EFED; --muted:#96A8A4; --line:#263432; --line-forte:#364845;
+    --accent:#2DD4BF; --accent-ink:#5EEAD4; --accent-fraco:#123C38;
+    --meta:#FBBF24; --meta-fraco:#3D2E10;
+    --alerta:#FCA5A5; --ok:#86EFAC;
+    --faixa:#17403C; --reserva:#94A3B8;
+    --sombra:0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.3);
+    color-scheme:dark;
+  }
+}
+:root[data-tema="escuro"]{
+  --bg:#0D1413; --surface:#141F1D; --surface-2:#1B2826;
+  --ink:#E9EFED; --muted:#96A8A4; --line:#263432; --line-forte:#364845;
+  --accent:#2DD4BF; --accent-ink:#5EEAD4; --accent-fraco:#123C38;
+  --meta:#FBBF24; --meta-fraco:#3D2E10;
+  --alerta:#FCA5A5; --ok:#86EFAC;
+  --faixa:#17403C; --reserva:#94A3B8;
+  --sombra:0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.3);
+  color-scheme:dark;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:calc(var(--sticky-h,0px) + 20px)}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  font-size:16px; line-height:1.5; -webkit-text-size-adjust:100%;
+}
+.num,output,.cifra,table td,table th{font-variant-numeric:tabular-nums}
+:where(input,select,button,summary,a,[tabindex]){scroll-margin-top:calc(var(--sticky-h,0px) + 20px)}
+:where(input,select,button,summary,a,[tabindex]):focus-visible{
+  outline:3px solid var(--accent); outline-offset:2px; border-radius:6px;
+}
+[hidden]{display:none !important}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ============================ estrutura ============================ */
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px 80px}
+header.topo{padding:28px 0 16px;border-bottom:1px solid var(--line);margin-bottom:0}
+header.topo h1{font-size:clamp(1.25rem,3.2vw,1.6rem);margin:0 0 4px;letter-spacing:-.01em}
+header.topo p{margin:0;color:var(--muted);font-size:.9rem;max-width:62ch}
+.linha-topo{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+
+/* resultado sticky */
+.resultado{
+  position:sticky; top:0; z-index:40;
+  background:var(--surface); border:1px solid var(--line); border-top:none;
+  border-radius:0 0 var(--r) var(--r); box-shadow:var(--sombra);
+  padding:14px 18px; margin-bottom:22px;
+}
+.resultado .grade{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));align-items:start}
+.heroi{display:block;font-size:clamp(1.5rem,4.6vw,2.2rem);font-weight:650;line-height:1.1;letter-spacing:-.02em}
+.heroi.alerta{color:var(--alerta)}
+.rot{font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:3px}
+.sub{font-size:.86rem;color:var(--muted);margin-top:3px}
+.ajuste{
+  grid-column:1/-1;background:var(--accent-fraco);border-radius:9px;padding:10px 13px;
+  font-size:.92rem;border-left:3px solid var(--accent);
+}
+.ajuste b{font-weight:650}
+.resultado.compacto .grade>*:not(.heroi-box){display:none}
+.resultado.compacto{padding:8px 18px}
+@media (max-height:480px){
+  .resultado .grade>*:not(.heroi-box){display:none}
+  .resultado{padding:8px 18px}
+}
+
+/* colunas */
+.colunas{display:grid;gap:22px;grid-template-columns:1fr}
+@media (min-width:940px){.colunas{grid-template-columns:minmax(330px,390px) 1fr;align-items:start}}
+
+.cartao{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:18px;box-shadow:var(--sombra)}
+.cartao>h2{font-size:.78rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 14px;font-weight:700}
+.cartao>h3{font-size:.95rem;margin:18px 0 8px;font-weight:650}
+
+/* ============================ campos ============================ */
+.campo{margin-bottom:15px}
+.campo>label,.campo .lab{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.88rem;margin-bottom:5px;font-weight:550}
+.campo .ajuda{font-size:.78rem;color:var(--muted);font-weight:400;margin-top:2px;display:block;line-height:1.35}
+.entrada{display:flex;align-items:center;gap:8px}
+.moeda{position:relative;flex:1 1 auto;display:flex;align-items:center}
+.moeda .simb{position:absolute;left:10px;font-size:.82rem;color:var(--muted);pointer-events:none;font-weight:600}
+input[type=text],input[type=number],select{
+  width:100%;background:var(--surface-2);border:1px solid var(--line-forte);color:var(--ink);
+  border-radius:8px;padding:9px 10px;font:inherit;font-variant-numeric:tabular-nums;min-height:44px;
+}
+.moeda input{padding-left:34px;text-align:right}
+input[type=number]{text-align:right}
+.unid{font-size:.82rem;color:var(--muted);min-width:2.1em}
+input[type=range]{
+  width:100%;accent-color:var(--accent);height:30px;margin:2px 0 0;background:transparent;cursor:pointer;
+}
+.par{display:grid;grid-template-columns:1fr;gap:2px}
+.fora{font-size:.76rem;color:var(--meta);margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{
+  border:1px solid var(--line-forte);background:var(--surface-2);color:var(--ink);
+  border-radius:999px;padding:7px 13px;font-size:.84rem;cursor:pointer;min-height:36px;font:inherit;
+}
+.chip[aria-pressed=true],.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-tema="escuro"] .chip[aria-pressed=true],
+:root[data-tema="escuro"] .chip.on{color:#07201E}
+@media (prefers-color-scheme:dark){:root:not([data-tema="claro"]) .chip[aria-pressed=true],
+:root:not([data-tema="claro"]) .chip.on{color:#07201E}}
+.btn{
+  border:1px solid var(--line-forte);background:var(--surface-2);color:var(--ink);border-radius:8px;
+  padding:9px 14px;font:inherit;font-size:.88rem;cursor:pointer;min-height:44px;
+}
+.btn:hover{border-color:var(--accent)}
+.btn.primario{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-tema="escuro"] .btn.primario{color:#07201E}
+@media (prefers-color-scheme:dark){:root:not([data-tema="claro"]) .btn.primario{color:#07201E}}
+.btn-linha{display:flex;gap:8px;flex-wrap:wrap}
+
+/* premissas */
+details.premissas{border:1px solid var(--line);border-radius:10px;background:var(--surface-2);margin-bottom:18px}
+details.premissas>summary{padding:12px 14px;cursor:pointer;font-size:.86rem;list-style:none;min-height:44px;display:flex;align-items:center;gap:8px}
+details.premissas>summary::-webkit-details-marker{display:none}
+details.premissas>summary::before{content:"▸";color:var(--muted);font-size:.8rem}
+details.premissas[open]>summary::before{content:"▾"}
+details.premissas .corpo{padding:0 14px 14px;border-top:1px solid var(--line)}
+.proc{font-size:.74rem;color:var(--muted);font-style:italic}
+
+/* cascata */
+.cascata{font-size:.84rem;margin:10px 0 2px;border-collapse:collapse;width:100%}
+.cascata td{padding:3px 0;border:0}
+.cascata td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.cascata tr.total td{border-top:1px solid var(--line-forte);padding-top:6px;color:var(--accent-ink)}
+.cascata tr.nota td{color:var(--muted);font-size:.78rem;font-weight:400}
+:root[data-tema="escuro"] .cascata tr.total td{color:var(--accent)}
+
+/* gráfico */
+.graf-box{position:relative;width:100%}
+svg.graf{display:block;width:100%;height:260px}
+@media (min-width:700px){svg.graf{height:330px}}
+text.eixo{font-size:10.5px;fill:var(--muted);font-variant-numeric:tabular-nums}
+text.anot{font-size:10.5px;fill:var(--muted);font-weight:600}
+text.anot.alerta{fill:var(--alerta)}
+text.numeta{font-size:10px;fill:var(--meta);font-weight:700}
+svg.graf g[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.legenda{display:flex;flex-wrap:wrap;gap:12px;font-size:.78rem;color:var(--muted);margin-top:8px}
+.legenda span{display:inline-flex;align-items:center;gap:5px}
+.sw{width:16px;height:3px;border-radius:2px;display:inline-block}
+.sw.tri{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:9px solid var(--meta);border-radius:0}
+
+/* metas */
+ul.metas{list-style:none;margin:0;padding:0}
+ul.metas li{border-bottom:1px solid var(--line)}
+ul.metas li:last-child{border-bottom:none}
+.meta-linha{display:flex;align-items:center;gap:10px;width:100%}
+.meta-btn{
+  flex:1 1 auto;display:block;text-align:left;background:none;border:0;color:inherit;font:inherit;
+  padding:10px 4px;cursor:pointer;min-height:56px;border-radius:8px;
+}
+.meta-btn .n1{display:flex;align-items:center;gap:8px;font-weight:600;font-size:.94rem}
+.meta-btn .n2{font-size:.8rem;color:var(--muted);margin-top:2px}
+.selo{
+  display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;
+  border-radius:6px;background:var(--meta-fraco);color:var(--meta);font-size:.74rem;font-weight:700;
+}
+.meta-btn.focal{background:var(--accent-fraco)}
+.estado{font-size:.74rem;padding:2px 7px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line-forte);color:var(--muted)}
+.estado.falha{color:var(--alerta);border-color:var(--alerta)}
+.estado.atraso{color:var(--meta);border-color:var(--meta)}
+.menu-btn{width:44px;height:44px;border:0;background:none;color:var(--muted);font-size:1.15rem;cursor:pointer;border-radius:8px;flex:0 0 auto}
+.menu-btn:hover{background:var(--surface-2);color:var(--ink)}
+.barra{height:5px;background:var(--surface-2);border-radius:3px;overflow:hidden;margin-top:6px;max-width:230px}
+.barra i{display:block;height:100%;background:var(--accent);border-radius:3px}
+
+/* diálogo */
+dialog{
+  border:1px solid var(--line);background:var(--surface);color:var(--ink);
+  border-radius:14px 14px 0 0;padding:0;width:100%;max-width:560px;
+  margin:auto auto 0; max-height:88dvh; box-shadow:0 -8px 40px rgba(0,0,0,.25);
+}
+@media (min-width:700px){dialog{border-radius:14px;margin:auto;max-height:84dvh}}
+dialog::backdrop{background:rgba(8,16,15,.55)}
+dialog .cab{padding:16px 18px 10px;border-bottom:1px solid var(--line);font-weight:650}
+dialog .corpo{padding:16px 18px;overflow-y:auto;max-height:60dvh}
+dialog .rod{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;background:var(--surface)}
+
+/* avisos e tabela */
+.aviso{font-size:.84rem;background:var(--meta-fraco);border-left:3px solid var(--meta);padding:9px 12px;border-radius:7px;margin:10px 0}
+.nota{font-size:.82rem;color:var(--muted)}
+table.dados{width:100%;border-collapse:collapse;font-size:.84rem}
+table.dados th,table.dados td{text-align:right;padding:5px 6px;border-bottom:1px solid var(--line)}
+table.dados th:first-child,table.dados td:first-child{text-align:left}
+@media (max-width:560px){
+  /* cinco colunas não cabem a 390px: a camada já está na lista de metas */
+  #tabCascataMetas tr>*:nth-child(2){display:none}
+}
+table.dados thead th{color:var(--muted);font-weight:600;font-size:.76rem;text-transform:uppercase;letter-spacing:.05em}
+.limita{font-size:.85rem;color:var(--muted)}
+.limita li{margin-bottom:4px}
+footer.rodape{margin-top:28px;padding-top:18px;border-top:1px solid var(--line);font-size:.8rem;color:var(--muted)}
+footer.rodape a{color:inherit}
+.selo-teste{font-variant-numeric:tabular-nums}
+.conf{font-size:.72rem;padding:1px 5px;border-radius:4px;border:1px solid var(--line-forte);color:var(--muted);margin-left:4px}
+.desfazer{
+  position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:80;
+  background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:10px;font-size:.88rem;
+  display:flex;gap:14px;align-items:center;box-shadow:var(--sombra)
+}
+.desfazer button{background:none;border:0;color:var(--accent);font:inherit;font-weight:650;cursor:pointer;text-decoration:underline;min-height:auto;padding:0}
+#painelTeste{padding:20px;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.82rem;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="painelTeste" hidden></div>
+<div id="app">
+<div class="wrap">
+
+  <header class="topo">
+    <div class="linha-topo">
+      <div>
+        <h1>Simulador de aposentadoria e metas de vida</h1>
+        <p>Tudo em <strong>reais de hoje</strong>. Com imposto de renda cobrado na realização, INSS, plano de saúde por faixa etária — e as metas da vida na mesma linha do tempo da aposentadoria.</p>
+      </div>
+      <div class="chips" role="group" aria-label="Tema">
+        <button type="button" class="chip" data-tema-btn="auto" aria-pressed="true">Auto</button>
+        <button type="button" class="chip" data-tema-btn="claro" aria-pressed="false">Claro</button>
+        <button type="button" class="chip" data-tema-btn="escuro" aria-pressed="false">Escuro</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================== RESULTADO (sticky) ===================== -->
+  <section class="resultado" id="resultado" aria-labelledby="h-res">
+    <h2 id="h-res" class="sr-only">Resultado</h2>
+    <div class="grade">
+      <div class="heroi-box">
+        <div class="rot" id="rotHeroi">O dinheiro dura até</div>
+        <output class="heroi" id="heroi" for="app">—</output>
+        <div class="sub" id="subHeroi"></div>
+      </div>
+      <div>
+        <div class="rot">Patrimônio aos <span id="rotIdadeApos">65</span></div>
+        <div class="heroi" style="font-size:1.35rem" id="patrim">—</div>
+        <div class="sub" id="subPatrim"></div>
+      </div>
+      <div>
+        <div class="rot">Faixa dos 3 cenários</div>
+        <div class="heroi" style="font-size:1.1rem" id="faixaTxt">—</div>
+        <div class="sub">pessimista · base · otimista</div>
+      </div>
+      <div class="ajuste" id="ajuste">—</div>
+    </div>
+  </section>
+  <p class="sr-only" id="anuncio" role="status" aria-live="polite" aria-atomic="true"></p>
+
+  <div class="colunas">
+    <!-- ===================== ENTRADAS ===================== -->
+    <div>
+      <div class="cartao">
+        <h2>Você</h2>
+        <div id="grpVoce"></div>
+      </div>
+
+      <div class="cartao">
+        <h2>Como quer viver depois</h2>
+        <div class="campo">
+          <span class="lab">O que você quer saber</span>
+          <div class="chips" role="group" aria-label="Modo de cálculo">
+            <button type="button" class="chip on" data-modo="duracao" aria-pressed="true">Até quando dura</button>
+            <button type="button" class="chip" data-modo="renda" aria-pressed="false">Quanto dá para gastar</button>
+          </div>
+          <span class="ajuda" id="ajudaModo">Você diz quanto quer gastar por mês e eu digo até que idade o dinheiro dura.</span>
+        </div>
+        <div id="grpGasto"></div>
+      </div>
+
+      <div class="cartao">
+        <h2>Brasil</h2>
+        <h3>INSS <span class="conf" title="Valores de dezembro de 2026, de fontes secundárias">⚠️</span></h3>
+        <div id="grpInss"></div>
+        <p class="nota">O benefício <strong>tem teto</strong> (R$ 8.475,55 em 2026). Quem ganha acima disso tem taxa de reposição muito menor e precisa de bem mais patrimônio. Use o valor que o <em>Meu INSS</em> projeta para você.</p>
+        <h3>Plano de saúde <span class="conf" title="Regras da ANS são sólidas; os valores não têm média nacional publicada">❓</span></h3>
+        <div id="grpSaude"></div>
+        <p class="nota">Até os 59 anos o custo sobe por <strong>degraus de faixa etária</strong> (RN 63/2003). A partir dos 60 o reajuste por idade é proibido (Estatuto do Idoso) e sobra a inflação médica acima do IPCA.</p>
+        <h3>FGTS</h3>
+        <div id="grpFgts"></div>
+      </div>
+
+      <details class="premissas" id="detPremissas">
+        <summary><span id="resumoPremissas">Premissas: carregando…</span></summary>
+        <div class="corpo">
+          <p class="nota" style="margin:12px 0">O motor faz o patrimônio crescer a uma taxa <strong>real antes de IR</strong>. O imposto é cobrado nos eventos de realização — come-cotas, saques e resgate — nunca como uma taxa anual. Por isso a <strong>taxa líquida efetiva é saída da simulação, não um número que você digita</strong>.</p>
+          <table class="cascata" id="tabCascata"></table>
+          <div id="grpPremissas" style="margin-top:14px"></div>
+        </div>
+      </details>
+
+      <div class="cartao">
+        <h2>Seus dados</h2>
+        <p class="nota" style="margin-bottom:12px">Nada é salvo automaticamente, e nada sai deste navegador. O arquivo publicado traz apenas valores de exemplo.</p>
+        <div class="btn-linha">
+          <button type="button" class="btn" id="btnExportar">Exportar JSON</button>
+          <button type="button" class="btn" id="btnImportar">Importar JSON</button>
+          <button type="button" class="btn" id="btnSalvar">Salvar neste navegador</button>
+          <button type="button" class="btn" id="btnApagar">Apagar</button>
+          <button type="button" class="btn" id="btnExemplo">Voltar ao exemplo</button>
+        </div>
+        <input type="file" id="arqImport" accept="application/json" hidden>
+        <p class="nota" id="statusDados" style="margin-top:10px"></p>
+        <p class="aviso" id="avisoFile" hidden>Você abriu este arquivo direto do disco (<code>file://</code>). Nesse modo o navegador compartilha o armazenamento com outras páginas locais. Para dados reais, prefira <strong>Exportar JSON</strong> a <strong>Salvar neste navegador</strong>.</p>
+      </div>
+    </div>
+
+    <!-- ===================== SAÍDAS ===================== -->
+    <div>
+      <div class="cartao">
+        <h2>Patrimônio ao longo da vida</h2>
+        <div class="graf-box">
+          <svg class="graf" id="graf" role="img" aria-labelledby="grafTit grafDesc" preserveAspectRatio="xMidYMid meet">
+            <title id="grafTit">Patrimônio projetado em reais de hoje, da sua idade atual até o horizonte</title>
+            <desc id="grafDesc">Carregando.</desc>
+            <defs>
+              <pattern id="hachura" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-width="2.2" opacity=".5"/>
+              </pattern>
+              <clipPath id="recorte"><rect x="0" y="0" width="10" height="10"/></clipPath>
+            </defs>
+            <g id="gGrade"></g><g id="gFaixa" clip-path="url(#recorte)"></g><g id="gLinhas" clip-path="url(#recorte)"></g>
+            <g id="gMetas"></g><g id="gAnot"></g><g id="gEixos"></g>
+          </svg>
+        </div>
+        <div class="legenda">
+          <span><i class="sw" style="background:var(--accent)"></i> cenário base</span>
+          <span><i class="sw" style="background:var(--accent);opacity:.55"></i> pessimista (tracejado) e otimista</span>
+          <span><i class="sw" style="background:var(--faixa);height:10px;width:16px"></i> faixa dos 3 cenários</span>
+          <span><i class="sw tri"></i> meta de vida</span>
+          <span><i class="sw" style="background:var(--reserva)"></i> reserva de emergência</span>
+        </div>
+        <p class="nota" id="notaFaixa" style="margin-top:8px"></p>
+        <details style="margin-top:10px">
+          <summary class="nota" style="cursor:pointer;min-height:44px;display:flex;align-items:center">Ver os números por década</summary>
+          <table class="dados" id="tabDecadas"></table>
+        </details>
+      </div>
+
+      <div class="cartao">
+        <h2>Metas de vida <span class="nota" style="text-transform:none;letter-spacing:0;font-weight:400">— competem com a aposentadoria pelo mesmo dinheiro</span></h2>
+        <ul class="metas" id="listaMetas"></ul>
+        <p class="nota" id="avisoMetas" style="margin:10px 0"></p>
+        <div class="btn-linha" style="margin-top:12px">
+          <button type="button" class="btn primario" id="btnNovaMeta">+ Nova meta</button>
+          <button type="button" class="btn" data-atalho="viagem">Viagem</button>
+          <button type="button" class="btn" data-atalho="carro">Carro</button>
+          <button type="button" class="btn" data-atalho="casa">Casa</button>
+          <button type="button" class="btn" data-atalho="mba">MBA</button>
+          <button type="button" class="btn" data-atalho="casamento">Casamento</button>
+        </div>
+      </div>
+
+      <div class="cartao">
+        <h2>Em que ordem o dinheiro alcança</h2>
+        <p class="nota" style="margin-bottom:10px">Seus recursos (patrimônio + aportes futuros, a valor presente) distribuídos pelos compromissos em ordem de prioridade: essencial, depois importante, depois sonho. É assim que a camada de cada meta deixa de ser etiqueta e passa a decidir algo.</p>
+        <table class="dados" id="tabCascataMetas"></table>
+      </div>
+
+      <div class="cartao">
+        <h2>Testes de estresse</h2>
+        <div class="chips" id="grpEstresse" role="group" aria-label="Testes de estresse"></div>
+        <p class="nota" id="resEstresse" style="margin-top:12px">Nenhum teste ativo. Cada um mostra o que acontece com o plano num cenário ruim específico.</p>
+      </div>
+
+      <div class="cartao">
+        <h2>O que este simulador não modela</h2>
+        <ul class="limita">
+          <li>Longevidade acima do horizonte que você escolheu — metade das pessoas vive mais que a média.</li>
+          <li>Cuidado de longa duração, cuidador ou ILPI. Não há dado brasileiro de custo mensal publicado.</li>
+          <li>Viuvez, divórcio, declínio cognitivo e apoio financeiro a familiares.</li>
+          <li>ITCMD, inventário e sucessão.</li>
+          <li>Mudança de regime tributário — e ela já foi tentada duas vezes desde 2023.</li>
+          <li>Seguro de vida e invalidez: o simulador estima o capital necessário, mas não o preço da apólice.</li>
+          <li>Marcação a mercado: se você vender um Tesouro IPCA+ antes do vencimento, o preço pode estar bem diferente.</li>
+          <li>Compra <em>versus</em> aluguel. Um imóvel entra aqui como gasto (entrada + prestação), não como investimento.</li>
+        </ul>
+        <p class="aviso" style="margin-top:14px"><strong>Isto não é recomendação de investimento.</strong> Os resultados são hipotéticos e o modelo é uma aproximação grosseira do futuro. A ferramenta serve <strong>para direção, não para precisão</strong>: duas calculadoras com os mesmos dados divergem em até 85%, e a diferença quase sempre está em premissas que ninguém mostra. As daqui estão todas abertas e editáveis.</p>
+      </div>
+    </div>
+  </div>
+
+  <footer class="rodape">
+    <p>Projeções em reais de hoje · imposto de renda cobrado na realização · metas e aposentadoria na mesma linha do tempo.
+    <a href="?teste=1" class="selo-teste" id="linkTeste">autotestes</a></p>
+  </footer>
+</div>
+</div>
+
+<div class="desfazer" id="barraDesfazer" role="status" hidden><span id="txtDesfazer"></span><button type="button" id="btnDesfazer">Desfazer</button></div>
+
+<dialog id="dlgMeta" aria-labelledby="dlgTit">
+  <form method="dialog" id="formMeta">
+    <div class="cab" id="dlgTit">Meta</div>
+    <div class="corpo" id="dlgCorpo"></div>
+    <div class="rod">
+      <button type="button" class="btn" id="btnExcluir" style="margin-right:auto">Excluir</button>
+      <button type="button" class="btn" id="btnCancelarMeta">Cancelar</button>
+      <button type="button" class="btn primario" id="btnSalvarMeta">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+/* ===========================================================================
+   MOTOR — simulador de aposentadoria + metas de vida
+   Tudo em REAIS DE HOJE. Conversão para nominal só na camada de exibição.
+   =========================================================================== */
+
+/* ---------- utilitários de taxa ---------- */
+const mensal = a => Math.pow(1 + a, 1 / 12) - 1;   // nunca a/12
+const anual  = m => Math.pow(1 + m, 12) - 1;
+
+/* ---------- cascata do retorno ----------
+   O motor faz o patrimônio crescer à taxa REAL ANTES DE IR.
+   O IR é cobrado nos eventos de realização (come-cotas, saques, resgate),
+   nunca como uma taxa anual. A "taxa líquida efetiva" é SAÍDA da simulação. */
+function cascata(p) {
+  const nominalBruto     = (1 + p.ipca) * (1 + p.spread) - 1;
+  const taxas            = p.custodia + p.taxaAdm;
+  const nominalAposTaxas = (1 + nominalBruto) * (1 - taxas) - 1;
+  const realAposTaxas    = (1 + nominalAposTaxas) / (1 + p.ipca) - 1;
+  const realCrescimento  = realAposTaxas - p.prudencia;   // prêmio em p.p., subtração
+  return { nominalBruto, taxas, nominalAposTaxas, realAposTaxas, realCrescimento };
+}
+
+/* ---------- plano de saúde: degraus da RN 63 + inflação médica ---------- */
+const FAIXAS_ANS = [19, 24, 29, 34, 39, 44, 49, 54, 59];
+
+function mensalidadeSaude(idade, s, idadeAtual) {
+  if (!s || !s.mensalidadeHoje) return 0;
+  let v = s.mensalidadeHoje;
+  for (const f of FAIXAS_ANS) {
+    if (f > idadeAtual && f <= idade) v *= (f === 59 ? s.fatorDegrau59 : s.fatorPorFaixa);
+  }
+  // Até os 59 o repasse vem pelos degraus de faixa (ANS). A partir dos 60 o reajuste
+  // etário é proibido (Estatuto do Idoso) e sobra a inflação médica acima do IPCA.
+  const anosPos60 = Math.max(0, idade - Math.max(60, idadeAtual));
+  v *= Math.pow(1 + s.inflacaoMedicaReal, anosPos60);
+  return v;
+}
+
+/* ---------- IRPF sobre renda de aposentadoria (INSS/previdência) ---------- */
+function irpfRenda(bruto, cfg) {
+  const base = Math.max(0, bruto - cfg.isencaoMensal);
+  return base * cfg.aliquota;
+}
+
+/* ---------- expansão das metas em eventos datados ----------
+   Cada meta vira 1..N eventos {mesOriginal, valorReal, camada, metaId, kind}.
+   Metas financiadas viram: 1 evento de entrada + uma série SAC de prestações. */
+function expandirMetas(e, N, rDesc) {
+  const ev = [];
+  const mesDe = idade => Math.round((idade - e.idadeAtual) * 12);
+
+  (e.metas || []).forEach((m, idx) => {
+    if (!m.ativa) return;
+    const ordem = { essencial: 0, importante: 1, sonho: 2 }[m.camada] ?? 1;
+    const rep   = m.tipo === 'recorrente' ? Math.max(1, m.repeticoes | 0) : 1;
+    const passo = m.tipo === 'recorrente' ? Math.max(1, m.periodicidadeAnos || 1) : 0;
+
+    for (let k = 0; k < rep; k++) {
+      const idadeEv = m.idadeAlvo + k * passo;
+      if (idadeEv > e.idadeHorizonte) break;
+      const t     = idadeEv - e.idadeAtual;
+      const fator = Math.pow((1 + e.ipca + (m.spreadReal || 0)) / (1 + e.ipca), t);
+      const valor = m.valorHoje * fator;
+      const mes   = mesDe(idadeEv);
+      if (mes < 0 || mes > N) continue;
+
+      if (m.tipo === 'financiada' && m.financiamento) {
+        const f = m.financiamento;
+        const entrada   = valor * (f.percEntrada + (f.custosTransacao || 0));
+        const principal = valor * (1 - f.percEntrada);
+        const n  = Math.max(1, Math.round(f.prazoAnos * 12));
+        const im = mensal(f.jurosRealAA);
+        const amort = principal / n;
+        // PV e total das prestações, na data planejada
+        let pvPrest = 0, totalPrest = 0;
+        for (let j = 0; j < n; j++) {
+          const p = amort + (principal - amort * j) * im;
+          totalPrest += p;
+          pvPrest += p / Math.pow(1 + rDesc, (mes + 1 + j) / 12);
+        }
+        ev.push({ metaId: idx, nome: m.nome, kind: 'entrada', camada: ordem,
+                  mesOriginal: mes, valor: entrada, meta: m,
+                  sac: { amort, n, im, principal }, pvPrest, totalPrest });
+      } else {
+        ev.push({ metaId: idx, nome: m.nome, kind: 'pontual', camada: ordem,
+                  mesOriginal: mes, valor, meta: m });
+      }
+    }
+  });
+  ev.sort((a, b) => a.mesOriginal - b.mesOriginal || a.camada - b.camada || a.metaId - b.metaId);
+  return ev;
+}
+
+/* =========================  SIMULAÇÃO  ========================= */
+function simular(e, opts = {}) {
+  const c  = cascata(e);
+  const rA = c.realCrescimento;                                   // acumulação
+  const rD = rA - (e.quedaTaxaDecumulacao ?? 0.005);              // decumulação
+  const ipcaM = mensal(e.ipca);
+
+  const N          = Math.round((e.idadeHorizonte - e.idadeAtual) * 12);
+  const mAposent   = Math.round((e.idadeAposentadoria - e.idadeAtual) * 12);
+  const transicao  = 60;                                          // 5 anos de rampa
+
+  let saldo   = e.patrimonio;
+  let base    = e.patrimonio * (e.fracaoBaseInicial ?? 0.85);     // base de cálculo do IR
+  let reserva = e.reserva.valor;
+  const rReservaM = mensal(e.reserva.retornoReal);
+
+  const prest    = new Float64Array(N + 2);   // série de prestações, escrita quando a entrada é paga
+  const fila     = expandirMetas(e, N, rA).map(x => ({ ...x, mes: x.mesOriginal, adiado: 0 }));
+  // índice mês -> eventos, para o loop não varrer a fila inteira todo mês
+  const porMes = new Map();
+  for (const ev of fila) { const a = porMes.get(ev.mes) || []; a.push(ev); porMes.set(ev.mes, a); }
+  const reagendar = (ev, novoMes) => {
+    ev.mes = novoMes; const a = porMes.get(novoMes) || []; a.push(ev); porMes.set(novoMes, a);
+  };
+  const serie    = new Float64Array(N + 1);
+  const serieRes = new Float64Array(N + 1);
+  const basePorMes = new Float64Array(N + 1);
+  const degraus  = [];
+  const relatorio = [];                 // o que aconteceu com cada evento
+  const porMeta  = new Map();
+
+  let mesEsgota = null, irPago = 0, insuficiencias = 0;
+  const choque = opts.choque || null;   // {mesInicio, mesFim, fator}
+  const pausa  = opts.pausaAporte || null; // {mesInicio, mesFim}
+  const semRenda = opts.semRenda || null;  // {mesInicio, mesFim} — vive do próprio dinheiro
+
+  serie[0] = saldo; serieRes[0] = reserva; basePorMes[0] = base;
+
+  for (let m = 1; m <= N; m++) {
+    const idade = e.idadeAtual + m / 12;
+    const aposentado = m > mAposent;
+
+    /* taxa com rampa de transição nos 5 anos antes da aposentadoria */
+    let rAno;
+    if (m <= mAposent - transicao)      rAno = rA;
+    else if (m >= mAposent)             rAno = rD;
+    else rAno = rA + (rD - rA) * (m - (mAposent - transicao)) / transicao;
+    let rm = mensal(rAno);
+
+    /* choque de sequência */
+    if (choque && m >= choque.mesInicio && m <= choque.mesFim) rm = mensal(choque.fator);
+
+    /* 1. crescimento */
+    saldo   *= (1 + rm);
+    reserva *= (1 + rReservaM);
+    base    /= (1 + ipcaM);             // base é nominal fixa ⇒ decai ao IPCA em termos reais
+
+    /* 2. aportes (fase de acumulação) */
+    if (!aposentado) {
+      const emPausa = pausa && m >= pausa.mesInicio && m <= pausa.mesFim;
+      if (!emPausa) {
+        const anos   = (m - 1) / 12;   // o 1º aporte entra sem crescimento
+        const aporte = e.aporteMensal * Math.pow(1 + (e.crescimentoAporteReal || 0), anos);
+        // a prestação consome capacidade de aporte antes de tocar a carteira
+        const liquido = aporte - prest[m];
+        saldo += liquido; base += Math.max(0, liquido);
+        if (m % 12 === 0 && e.aporteExtraDezembro) {
+          saldo += e.aporteExtraDezembro; base += e.aporteExtraDezembro;
+        }
+      }
+    }
+
+    /* 2b. renda interrompida: vive do próprio dinheiro — reserva primeiro, carteira depois */
+    if (semRenda && !aposentado && m >= semRenda.mesInicio && m <= semRenda.mesFim) {
+      const gasto = e.gastoEssencial + e.gastoDiscricionario +
+                    mensalidadeSaude(idade, e.saude, e.idadeAtual) + prest[m];
+      const daReserva = Math.min(reserva, gasto);
+      reserva -= daReserva;
+      const resto = gasto - daReserva;
+      if (resto > 0) {
+        const fracGanho = saldo > 0 ? Math.max(0, 1 - base / saldo) : 0;
+        const aliq = e.envelope === 'isento' ? 0 : e.aliqIR;
+        const bruto = Math.min(saldo, resto / Math.max(0.05, 1 - aliq * fracGanho));
+        if (saldo > 0) { base -= bruto * (base / saldo); irPago += bruto * aliq * fracGanho; }
+        saldo = Math.max(0, saldo - bruto);
+        base = Math.max(0, base);
+      }
+    }
+
+    /* 3. come-cotas (maio e novembro) */
+    if (e.envelope === 'comecotas' && (m % 12 === 5 || m % 12 === 11)) {
+      const ganho = Math.max(0, saldo - base);
+      if (ganho > 0) {
+        const ir = e.aliqIR * ganho;
+        saldo -= ir; base = saldo; irPago += ir;   // ganho tributado vira base
+      }
+    }
+
+    /* 4. despesas da aposentadoria */
+    if (aposentado) {
+      const anosApos = (m - mAposent) / 12;
+      const disc  = e.gastoDiscricionario * Math.pow(1 - e.declinioDiscricionario, anosApos);
+      const saude = mensalidadeSaude(idade, e.saude, e.idadeAtual);
+      const precisa = e.gastoEssencial + disc + saude + prest[m];
+
+      let inss = 0;
+      if (e.inss && idade >= e.inss.idadeInicio) {
+        inss = e.inss.valorMensal * e.inss.haircut
+             * Math.pow(1 + (e.inss.derivaReal || 0), idade - e.inss.idadeInicio);
+        inss -= irpfRenda(inss, e.irpf);
+      }
+
+      const liquidoNecessario = Math.max(0, precisa - inss);
+      if (liquidoNecessario > 0) {
+        const fracGanho = saldo > 0 ? Math.max(0, 1 - base / saldo) : 0;
+        const aliq      = e.envelope === 'isento' ? 0 : e.aliqIR;
+        const divisor   = 1 - aliq * fracGanho;
+        const bruto     = divisor > 0.01 ? liquidoNecessario / divisor : liquidoNecessario;
+        const ir        = bruto - liquidoNecessario;
+        irPago += ir;
+        if (saldo > 0) base -= bruto * (base / saldo);
+        saldo -= bruto;
+        if (base < 0) base = 0;
+      }
+    }
+
+    /* 5. metas que vencem neste mês, em ordem de prioridade */
+    const doMes = porMes.get(m);
+    if (doMes) for (const ev of doMes) {
+      if (ev.resolvido || ev.mes !== m) continue;
+      /* Pagar uma meta é um EVENTO DE REALIZAÇÃO: tirar R$ 135 mil de um Tesouro IPCA+ aos
+         47 anos paga IR sobre a parte do saque que é ganho, igual a um saque de aposentadoria.
+         Sem este bruto a meta sai mais barata do que sai na vida real. */
+      const fracGanhoEv = saldo > 0 ? Math.max(0, 1 - base / saldo) : 0;
+      const aliqEv      = e.envelope === 'isento' ? 0 : e.aliqIR;
+      const divisorEv   = 1 - aliqEv * fracGanhoEv;
+      const custoEv     = divisorEv > 0.01 ? ev.valor / divisorEv : ev.valor;
+      const disp = saldo;
+      if (disp >= custoEv) {
+        irPago += custoEv - ev.valor;
+        if (saldo > 0) base -= custoEv * (base / saldo);
+        saldo -= custoEv;
+        if (base < 0) base = 0;
+        ev.resolvido = 'pago'; ev.valorPago = ev.valor; ev.mesPago = m;
+        if (ev.sac) {   // o financiamento só existe se a entrada aconteceu
+          const { amort, n, im, principal } = ev.sac;
+          for (let j = 0; j < n; j++) {
+            const mm = m + 1 + j; if (mm > N) break;
+            prest[mm] += amort + (principal - amort * j) * im;
+          }
+        }
+        if (ev.kind !== 'prestacao') degraus.push({ mes: m, valor: ev.valor, nome: ev.nome, metaId: ev.metaId });
+      } else {
+        insuficiencias++;
+        const regra = ev.naoAdiavel ? 'reduzir' : (ev.meta.aoFaltarDinheiro || 'adiar');
+        if (regra === 'adiar' && ev.adiado < (ev.meta.adiamentoMaximoMeses ?? 60)) {
+          ev.adiado++; reagendar(ev, m + 1);
+        } else if (regra === 'reduzir' && disp >= (ev.meta.pisoPercentual ?? 0.6) * custoEv) {
+          /* "versão mais barata" paga o PISO, não tudo o que existe na carteira: ninguém
+             liquida o patrimônio inteiro para o casamento sair como planejado. */
+          const pisoV = (ev.meta.pisoPercentual ?? 0.6) * ev.valor;
+          const brutoV = Math.min(disp, divisorEv > 0.01 ? pisoV / divisorEv : pisoV);
+          irPago += Math.max(0, brutoV - pisoV);
+          if (saldo > 0) base -= brutoV * (base / saldo);
+          saldo -= brutoV;
+          if (base < 0) base = 0;
+          ev.resolvido = 'reduzido'; ev.valorPago = pisoV; ev.mesPago = m;
+          if (ev.kind !== 'prestacao') degraus.push({ mes: m, valor: pisoV, nome: ev.nome, metaId: ev.metaId });
+        } else if (regra === 'adiar' || regra === 'reduzir') {
+          ev.resolvido = 'nao-aconteceu'; ev.valorPago = 0;
+        } else {
+          ev.resolvido = 'cancelado'; ev.valorPago = 0;
+        }
+      }
+    }
+
+    /* 6. o saldo nunca fica negativo */
+    if (saldo < 0) { saldo = 0; base = 0; }
+    if (mesEsgota === null && aposentado && saldo <= 0.005) mesEsgota = m;
+
+    serie[m] = saldo; serieRes[m] = reserva; basePorMes[m] = base;
+  }
+
+  /* consolidação por meta */
+  for (const ev of fila) {
+    if (!ev.resolvido && ev.mes > N) ev.resolvido = 'nao-aconteceu';
+    const r = porMeta.get(ev.metaId) || { nome: ev.nome, pago: 0, previsto: 0, atrasoMax: 0, falhas: 0 };
+    r.previsto += ev.valor + (ev.totalPrest || 0);
+    r.pago     += (ev.valorPago || 0) + (ev.resolvido === 'pago' ? (ev.totalPrest || 0) : 0);
+    r.atrasoMax = Math.max(r.atrasoMax, ev.adiado || 0);
+    if (ev.resolvido !== 'pago') r.falhas++;
+    porMeta.set(ev.metaId, r);
+  }
+
+  const mA = Math.min(N, Math.max(0, mAposent));
+  const patrimonioNaAposentadoria = serie[mA];
+  // passivo tributário embutido: o que o IR levaria se tudo fosse resgatado na aposentadoria
+  const baseNaAposentadoria = basePorMes[mA] ?? 0;
+  const aliqSaida = e.envelope === 'isento' ? 0 : e.aliqIR;
+  const irDiferido = aliqSaida * Math.max(0, patrimonioNaAposentadoria - baseNaAposentadoria);
+  const patrimonioLiquidoNaAposentadoria = patrimonioNaAposentadoria - irDiferido;
+  const idadeEsgota = mesEsgota === null ? null : e.idadeAtual + mesEsgota / 12;
+
+  return {
+    cascata: c, rA, rD, N, mAposent, serie, serieRes, degraus, eventos: fila, porMeta, prestacoes: prest,
+    patrimonioNaAposentadoria, patrimonioLiquidoNaAposentadoria, irDiferido,
+    idadeEsgota, irPago, insuficiencias,
+    saldoFinal: serie[N],
+    esgota: mesEsgota !== null
+  };
+}
+
+/* ---------- taxa real líquida EFETIVA: saída da simulação, não input ----------
+   Compara o patrimônio na aposentadoria com e sem IR, e devolve a taxa
+   equivalente que produziria o mesmo resultado sem imposto nenhum. */
+function taxaEfetiva(e) {
+  const comIR  = simular(e);
+  const semIR  = simular({ ...e, aliqIR: 0, envelope: 'isento' });
+  const anos   = e.idadeAposentadoria - e.idadeAtual;
+  if (anos <= 0 || semIR.patrimonioNaAposentadoria <= 0 || comIR.patrimonioLiquidoNaAposentadoria <= 0) return comIR.rA;
+  const razao  = comIR.patrimonioLiquidoNaAposentadoria / semIR.patrimonioNaAposentadoria;
+  return (1 + comIR.rA) * Math.pow(razao, 1 / anos) - 1;
+}
+
+/* =========================  INVERSORES (bissecção)  ========================= */
+function bisseccao(f, lo, hi, tol, iter = 60) {
+  let flo = f(lo), fhi = f(hi);
+  if (!isFinite(flo) || !isFinite(fhi)) return null;
+  if (flo === fhi) return null;
+  if (Math.sign(flo) === Math.sign(fhi)) return null;   // sem raiz na faixa → sentinela
+  for (let i = 0; i < iter; i++) {
+    const mid = (lo + hi) / 2, fm = f(mid);
+    if (Math.abs(hi - lo) < tol) return mid;
+    if (Math.sign(fm) === Math.sign(flo)) { lo = mid; flo = fm; } else { hi = mid; }
+  }
+  return (lo + hi) / 2;
+}
+
+/** Quanto dá para gastar por mês para o saldo zerar exatamente no horizonte. */
+function resolverGasto(e) {
+  const f = g => simular({ ...e, gastoDiscricionario: g }).saldoFinal;
+  return bisseccao(f, 0, 2_000_000, 0.5);
+}
+
+/** Com que idade dá para se aposentar sem esgotar antes do horizonte. */
+function resolverIdadeAposentadoria(e) {
+  const f = i => simular({ ...e, idadeAposentadoria: i }).saldoFinal;
+  const r = bisseccao(f, e.idadeAtual + 1 / 12, e.idadeHorizonte - 1, 1 / 24);
+  return r === null ? null : r;
+}
+
+/** Quanto falta de aporte mensal para o plano fechar. */
+function resolverAporte(e) {
+  const f = a => simular({ ...e, aporteMensal: a }).saldoFinal;
+  return bisseccao(f, 0, 500_000, 0.5);
+}
+
+/* =========================  GUARDRAILS (Guyton-Klinger em reais) ========================= */
+function guardrails(e, r) {
+  // sobre o patrimônio LÍQUIDO: o bruto inclui imposto diferido, que não é seu para gastar
+  const B = r.patrimonioLiquidoNaAposentadoria;
+  if (!B || B <= 0) return null;
+  const gastoAnual = (e.gastoEssencial + e.gastoDiscricionario + mensalidadeSaude(e.idadeAposentadoria, e.saude, e.idadeAtual)) * 12;
+  const taxaInicial = gastoAnual / B;
+  if (!isFinite(taxaInicial) || taxaInicial < 0.005 || taxaInicial > 0.15) return null;
+  return {
+    taxaInicial,
+    corte:   gastoAnual / (taxaInicial * 1.2),   // carteira caiu ⇒ taxa subiu 20%
+    aumento: gastoAnual / (taxaInicial * 0.8)    // carteira subiu ⇒ taxa caiu 20%
+  };
+}
+
+/* =========================  CASCATA DE ALOCAÇÃO (funded ratio) ========================= */
+function alocacaoEmCascata(e, r) {
+  const rr = r.rA;
+  const pv = (valor, anos) => valor / Math.pow(1 + rr, anos);
+  const anosAte = mes => mes / 12;
+
+  // Recursos: patrimônio + PV dos aportes futuros até a aposentadoria
+  let pvAportes = 0;
+  for (let m = 1; m <= r.mAposent; m++) {
+    const anos = m / 12;
+    pvAportes += pv(e.aporteMensal * Math.pow(1 + (e.crescimentoAporteReal || 0), anos), anos);
+    if (m % 12 === 0 && e.aporteExtraDezembro) pvAportes += pv(e.aporteExtraDezembro, anos);
+  }
+  let recursos = e.patrimonio + pvAportes;
+
+  // Passivos: aposentadoria (essencial) + metas, ordenados por camada e data
+  const passivos = [];
+  let pvAposentadoria = 0;
+  for (let m = r.mAposent + 1; m <= r.N; m++) {
+    const idade = e.idadeAtual + m / 12, anos = m / 12, anosApos = (m - r.mAposent) / 12;
+    const disc  = e.gastoDiscricionario * Math.pow(1 - e.declinioDiscricionario, anosApos);
+    const saude = mensalidadeSaude(idade, e.saude, e.idadeAtual);
+    let inss = 0;
+    if (e.inss && idade >= e.inss.idadeInicio) {
+      inss = e.inss.valorMensal * e.inss.haircut * Math.pow(1 + (e.inss.derivaReal || 0), idade - e.inss.idadeInicio);
+      inss -= irpfRenda(inss, e.irpf);
+    }
+    pvAposentadoria += pv(Math.max(0, e.gastoEssencial + disc + saude - inss), anos);
+  }
+  passivos.push({ nome: 'Aposentadoria', camada: 0, data: r.mAposent, pv: pvAposentadoria, metaId: -1 });
+
+  const agrupado = new Map();
+  for (const ev of r.eventos) {
+    const k = ev.metaId;
+    const g = agrupado.get(k) || { nome: ev.nome, camada: ev.camada, data: ev.mesOriginal, pv: 0, metaId: k };
+    g.pv += pv(ev.valor, anosAte(ev.mesOriginal)) + (ev.pvPrest || 0);
+    g.data = Math.min(g.data, ev.mesOriginal);
+    agrupado.set(k, g);
+  }
+  passivos.push(...agrupado.values());
+  passivos.sort((a, b) => a.camada - b.camada || a.data - b.data);
+
+  let somaPv = 0, somaAlocado = 0;
+  for (const p of passivos) {
+    p.alocado = Math.min(p.pv, Math.max(0, recursos));
+    recursos -= p.alocado;
+    p.fr = p.pv > 0 ? p.alocado / p.pv : 1;
+    somaPv += p.pv; somaAlocado += p.alocado;
+  }
+  return { passivos, frTotal: somaPv > 0 ? somaAlocado / somaPv : 1, sobra: Math.max(0, recursos), somaPv, somaAlocado };
+}
+
+"use strict";
+/* ===========================================================================
+   INTERFACE
+   =========================================================================== */
+
+/* ---------- formatadores (criados UMA vez; nunca dentro de laço) ---------- */
+const fBRL   = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:0,maximumFractionDigits:0});
+const fNum   = new Intl.NumberFormat('pt-BR',{maximumFractionDigits:0});
+const fPct   = new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const brl    = v => fBRL.format(Math.round(v||0));
+const pct    = v => fPct.format((v||0)*100)+'%';
+const pp     = v => fPct.format((v||0)*100).replace(',00','')+' p.p.';
+/** arredonda para o milhar — nunca centavos num valor projetado */
+const brlMil = v => { const n=Math.abs(v||0);
+  if(n>=1e6) return (v<0?'−':'')+'R$ '+fPct.format(n/1e6).replace(',00','')+' mi';
+  if(n>=1e3) return (v<0?'−':'')+'R$ '+fNum.format(Math.round(n/1e3))+' mil';
+  return brl(v); };
+const eixoBRL = v => { const n=Math.abs(v);
+  if(n>=1e6) return 'R$ '+(n/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi';
+  if(n>=1e3) return 'R$ '+Math.round(n/1e3)+' mil';
+  return 'R$ 0'; };
+const dur = m => { m = Math.round(m);
+  if(m < 24) return `${m} ${m===1?'mês':'meses'}`;
+  const a = Math.floor(m/12), r = m%12;
+  return r ? `${a} anos e ${r} ${r===1?'mês':'meses'}` : `${a} anos`; };
+const idadeTxt = a => { const i=Math.floor(a), m=Math.round((a-i)*12);
+  return m===0?`${i} anos`:`${i} anos e ${m} ${m===1?'mês':'meses'}`; };
+
+/* ---------- EXEMPLO — único bloco com valores financeiros no arquivo ----------
+   Nada aqui é dado de ninguém: são números redondos de demonstração.
+   Os seus ficam no navegador (Salvar) ou num JSON exportado.                     */
+const EXEMPLO = {
+  v: 1,
+  idadeAtual: 35, idadeAposentadoria: 65, idadeHorizonte: 95,
+  patrimonio: 150000, reservaValor: 36000, reservaRetornoReal: 0.008,
+  aporteMensal: 3500, crescimentoAporteReal: 0.01, aporteExtraDezembro: 4000,
+  fgts: 40000,
+  modo: 'duracao',
+  gastoEssencial: 4500, gastoDiscricionario: 1800, declinioDiscricionario: 0.01,
+  saudeMensalidade: 700, saudeFatorFaixa: 1.15, saudeDegrau59: 2.0, saudeInflacaoReal: 0.03,
+  inssValor: 4000, inssIdade: 65, inssHaircut: 1.0, inssDeriva: 0,
+  irpfIsencao: 5000, irpfAliquota: 0.275,
+  ipca: 0.045, spread: 0.0725, custodia: 0.002, taxaAdm: 0,
+  envelope: 'direto', aliqIR: 0.15, prudencia: 0.020, quedaTaxaDecumulacao: 0.005,
+  fracaoBaseInicial: 0.85,
+  metas: [
+    {ativa:true,nome:'Viagem grande',camada:'sonho',     tipo:'recorrente',valorHoje:10000, idadeAlvo:37,periodicidadeAnos:3,repeticoes:8,spreadReal:0,    aoFaltarDinheiro:'adiar',  adiamentoMaximoMeses:24},
+    {ativa:true,nome:'Casamento',    camada:'sonho',     tipo:'pontual',   valorHoje:45000, idadeAlvo:38,                                   spreadReal:0,    aoFaltarDinheiro:'reduzir',pisoPercentual:0.6},
+    {ativa:true,nome:'MBA',          camada:'importante',tipo:'pontual',   valorHoje:70000, idadeAlvo:41,                                   spreadReal:0.015,aoFaltarDinheiro:'adiar',  adiamentoMaximoMeses:36},
+    {ativa:true,nome:'Carro',        camada:'importante',tipo:'recorrente',valorHoje:80000, idadeAlvo:44,periodicidadeAnos:10,repeticoes:2, spreadReal:0,    aoFaltarDinheiro:'adiar',  adiamentoMaximoMeses:24},
+    {ativa:true,nome:'Casa',         camada:'essencial', tipo:'financiada',valorHoje:450000,idadeAlvo:47,                                   spreadReal:0,    aoFaltarDinheiro:'adiar',  adiamentoMaximoMeses:60,
+     financiamento:{percEntrada:0.30,custosTransacao:0.05,prazoAnos:20,jurosRealAA:0.055}}
+  ]
+};
+
+let S = structuredClone(EXEMPLO);     // estado vivo
+let estresse = null;                  // teste de estresse ativo
+let ultimo = null;                    // último resultado calculado
+
+/* ---------- estado -> entrada do motor ---------- */
+function paraMotor(st, over={}){
+  return Object.assign({
+    idadeAtual:st.idadeAtual, idadeAposentadoria:st.idadeAposentadoria, idadeHorizonte:st.idadeHorizonte,
+    patrimonio:st.patrimonio, fracaoBaseInicial:st.fracaoBaseInicial,
+    reserva:{valor:st.reservaValor, retornoReal:st.reservaRetornoReal},
+    aporteMensal:st.aporteMensal, crescimentoAporteReal:st.crescimentoAporteReal,
+    aporteExtraDezembro:st.aporteExtraDezembro,
+    gastoEssencial:st.gastoEssencial, gastoDiscricionario:st.gastoDiscricionario,
+    declinioDiscricionario:st.declinioDiscricionario,
+    saude:{mensalidadeHoje:st.saudeMensalidade, fatorPorFaixa:st.saudeFatorFaixa,
+           fatorDegrau59:st.saudeDegrau59, inflacaoMedicaReal:st.saudeInflacaoReal},
+    inss:{valorMensal:st.inssValor, idadeInicio:st.inssIdade, haircut:st.inssHaircut, derivaReal:st.inssDeriva},
+    irpf:{isencaoMensal:st.irpfIsencao, aliquota:st.irpfAliquota},
+    ipca:st.ipca, spread:st.spread, custodia:st.custodia, taxaAdm:st.taxaAdm,
+    prudencia:st.prudencia, aliqIR:st.aliqIR, envelope:st.envelope,
+    quedaTaxaDecumulacao:st.quedaTaxaDecumulacao,
+    metas:st.metas
+  }, over);
+}
+/* os 3 cenários: o base é o que você editou; os outros deslocam spread e prudência */
+const CENARIOS = [
+  {nome:'pessimista', dSpread:-0.0225, dPrud:+0.005, traco:'6 5'},
+  {nome:'base',       dSpread:0,       dPrud:0,      traco:null},
+  {nome:'otimista',   dSpread:+0.0075, dPrud:-0.010, traco:null}
+];
+function entradaCenario(st, c, over={}){
+  return paraMotor(st, Object.assign({
+    spread: Math.max(0, st.spread + c.dSpread),
+    prudencia: Math.max(0, st.prudencia + c.dPrud)
+  }, over));
+}
+
+/* ---------- escala linear por partes (não logarítmica: preserva as setas) ---------- */
+function fazEscala(segs){
+  let p=0; const ms=[];
+  for(const s of segs){ const n=Math.max(1,Math.round((s.ate-s.de)/s.passo)); ms.push({...s,p0:p,n}); p+=n; }
+  return {
+    max:p, marcos:ms,
+    valor(pos){ for(const m of ms){ if(pos<=m.p0+m.n) return m.de+(pos-m.p0)*m.passo; } return ms[ms.length-1].ate; },
+    pos(v){ for(const m of ms){ if(v<=m.ate) return m.p0+Math.round((Math.max(m.de,v)-m.de)/m.passo); } return p; }
+  };
+}
+const ESC = {
+  dinheiroGrande: fazEscala([{de:0,ate:50000,passo:1000},{de:50000,ate:500000,passo:5000},{de:500000,ate:5000000,passo:50000}]),
+  dinheiroMedio:  fazEscala([{de:0,ate:5000,passo:50},{de:5000,ate:30000,passo:250},{de:30000,ate:200000,passo:2000}]),
+  dinheiroMes:    fazEscala([{de:0,ate:5000,passo:50},{de:5000,ate:20000,passo:100},{de:20000,ate:100000,passo:1000}])
+};
+
+/* ---------- campos ---------- */
+function campoHTML(c){
+  const id='f_'+c.k;
+  const ajuda = c.ajuda ? `<span class="ajuda" id="${id}_a">${c.ajuda}</span>` : '';
+  const desc  = c.ajuda ? ` aria-describedby="${id}_a"` : '';
+  let ctrl;
+  if(c.tipo==='moeda'){
+    ctrl = `<div class="entrada"><div class="moeda"><span class="simb" aria-hidden="true">R$</span>
+      <input type="text" inputmode="numeric" id="${id}" data-k="${c.k}" data-tipo="moeda"${desc}></div></div>
+      <input type="range" id="${id}_r" data-para="${id}" min="0" max="1" step="1" aria-label="${c.label}">
+      <div class="fora" id="${id}_f" hidden>acima da faixa do controle — o valor digitado é o que vale</div>`;
+  } else if(c.tipo==='pct'){
+    ctrl = `<div class="entrada"><input type="number" id="${id}" data-k="${c.k}" data-tipo="pct"
+      step="${c.step||0.1}" min="${c.min??0}" max="${c.max??100}"${desc}><span class="unid">% a.a.</span></div>`;
+  } else if(c.tipo==='pctSimples'){
+    ctrl = `<div class="entrada"><input type="number" id="${id}" data-k="${c.k}" data-tipo="pct"
+      step="${c.step||1}" min="${c.min??0}" max="${c.max??100}"${desc}><span class="unid">%</span></div>`;
+  } else if(c.tipo==='idade'){
+    ctrl = `<div class="entrada"><input type="number" id="${id}" data-k="${c.k}" data-tipo="num"
+      step="1" min="${c.min}" max="${c.max}"${desc}><span class="unid">anos</span></div>
+      <input type="range" id="${id}_r" data-para="${id}" min="${c.min}" max="${c.max}" step="1" aria-label="${c.label}">`;
+  } else if(c.tipo==='fator'){
+    ctrl = `<div class="entrada"><input type="number" id="${id}" data-k="${c.k}" data-tipo="fator"
+      step="0.05" min="${c.min??1}" max="${c.max??6}"${desc}><span class="unid">×</span></div>`;
+  } else if(c.tipo==='escolha'){
+    ctrl = `<select id="${id}" data-k="${c.k}" data-tipo="texto"${desc}>` +
+      c.opcoes.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('') + `</select>`;
+  }
+  return `<div class="campo" data-campo="${c.k}">
+    <label for="${id}"><span>${c.label}</span>${c.proc?`<span class="proc">${c.proc}</span>`:''}</label>
+    ${ctrl}${ajuda}</div>`;
+}
+
+const GRUPOS = {
+  grpVoce:[
+    {k:'idadeAtual',label:'Minha idade hoje',tipo:'idade',min:18,max:80},
+    {k:'idadeAposentadoria',label:'Quero parar de trabalhar aos',tipo:'idade',min:30,max:85,
+     ajuda:'46% dos aposentados param antes do que planejaram, e 76% deles por motivos fora do próprio controle. Vale testar o cenário de parar 5 anos antes.'},
+    {k:'idadeHorizonte',label:'Planejar até os',tipo:'idade',min:70,max:110,
+     ajuda:'Aos 65, a tábua dos segurados (BR-EMS) projeta mais 20,5 anos para homens e 24,5 para mulheres. 95 é escolha de margem, não cálculo — metade das pessoas vive mais que a média.'},
+    {k:'patrimonio',label:'Patrimônio já investido',tipo:'moeda',esc:'dinheiroGrande',
+     ajuda:'Só o que está investido para o longo prazo. A reserva de emergência vai no campo abaixo.'},
+    {k:'reservaValor',label:'Reserva de emergência',tipo:'moeda',esc:'dinheiroMedio',
+     ajuda:'Fica separada: rende pouco, não entra no cálculo da renda sustentável e é consumida antes da carteira nos testes de estresse.'},
+    {k:'aporteMensal',label:'Quanto invisto por mês',tipo:'moeda',esc:'dinheiroMes'},
+    {k:'crescimentoAporteReal',label:'Aumento real do aporte',tipo:'pct',step:0.5,min:-5,max:10,
+     ajuda:'Acima da inflação. Aumentar um pouco todo ano é a alavanca mais poderosa que existe aqui.'},
+    {k:'aporteExtraDezembro',label:'Aporte extra anual (13º, férias)',tipo:'moeda',esc:'dinheiroMedio',
+     ajuda:'Entra em dezembro. Leva o ano de 12 para cerca de 13 aportes.'}
+  ],
+  grpGasto:[
+    {k:'gastoEssencial',label:'Gasto essencial por mês',tipo:'moeda',esc:'dinheiroMes',
+     ajuda:'Moradia, comida, transporte. Constante em reais de hoje.'},
+    {k:'gastoDiscricionario',label:'Gasto discricionário por mês',tipo:'moeda',esc:'dinheiroMes',
+     ajuda:'Lazer, viagens, restaurante. É só esta linha que cai com a idade.'},
+    {k:'declinioDiscricionario',label:'Queda do discricionário',tipo:'pct',step:0.25,min:0,max:3,
+     ajuda:'Blanchett mede queda real de cerca de 1% ao ano no consumo. A réplica de 2026 diz que a curva em "sorriso" não se distingue de uma queda linear, então a linha é o padrão aqui.'}
+  ],
+  grpInss:[
+    {k:'inssValor',label:'Benefício que o Meu INSS projeta',tipo:'moeda',esc:'dinheiroMes'},
+    {k:'inssIdade',label:'A partir dos',tipo:'idade',min:50,max:75,
+     ajuda:'Quem já contribuía antes de 13/11/2019 entra nas regras de transição (em 2026: 64 anos e 6 meses para homens, 59 e 6 para mulheres; pontos 103/93) e pode se aposentar antes dos 65/62.'},
+    {k:'inssHaircut',label:'E se vier só uma parte dele',tipo:'pctSimples',step:5,min:0,max:100,
+     ajuda:'Cenário de reforma. 100% = o benefício projetado sai inteiro.'}
+  ],
+  grpSaude:[
+    {k:'saudeMensalidade',label:'Mensalidade do plano hoje',tipo:'moeda',esc:'dinheiroMes',
+     ajuda:'Zero se você não tem plano. Os degraus são projetados a partir do que você paga agora.'},
+    {k:'saudeDegrau59',label:'Salto na faixa dos 59 anos',tipo:'fator',min:1,max:4,
+     ajuda:'O único dado existente é de uma autogestão paulista (2008–2015): de R$ 3.988 para R$ 8.036, pouco mais que o dobro. Não há média nacional publicada.'},
+    {k:'saudeInflacaoReal',label:'Inflação médica depois dos 60',tipo:'pct',step:0.5,min:0,max:8,
+     ajuda:'Acima do IPCA. Estimativa: não encontrei série oficial recente de VCMH.'}
+  ],
+  grpFgts:[
+    {k:'fgts',label:'Saldo do FGTS',tipo:'moeda',esc:'dinheiroMedio',
+     ajuda:'Rende 3% + TR, com piso de IPCA desde a decisão do STF na ADI 5090 — ou seja, perto de 0% real. Não entra na carteira; aparece só como custo de oportunidade.'}
+  ],
+  grpPremissas:[
+    {k:'ipca',label:'IPCA esperado',tipo:'pct',step:0.25,min:0,max:15,proc:'teto da meta do BC'},
+    {k:'spread',label:'Juro real contratado (IPCA + …)',tipo:'pct',step:0.25,min:0,max:15,proc:'NTN-B 2055, leilão 1/dez/2026 ⚠️'},
+    {k:'custodia',label:'Custódia',tipo:'pct',step:0.05,min:0,max:2,proc:'tarifa B3'},
+    {k:'taxaAdm',label:'Taxa de administração',tipo:'pct',step:0.1,min:0,max:4,
+     ajuda:'0% no Tesouro direto. A média da previdência aberta é 1,2% — em 30 anos isso custa cerca de 19% do patrimônio final.'},
+    {k:'prudencia',label:'Prêmio de prudência',tipo:'pct',step:0.25,min:0,max:5,proc:'juízo, não conta',
+     ajuda:'Desconto sobre o juro real de hoje. O juro real brasileiro está contracionista e a curva real está invertida — o mercado precifica queda. Zere este campo para ver o mundo em que o IPCA+7% dura para sempre.'},
+    {k:'envelope',label:'Onde o dinheiro está',tipo:'escolha',opcoes:[
+      ['direto','Título direto — IR só no resgate'],
+      ['isento','Isento — LCI, LCA, CRI, CRA, debênture incentivada'],
+      ['comecotas','Fundo com come-cotas — IR em maio e novembro']]},
+    {k:'aliqIR',label:'Alíquota de IR',tipo:'pctSimples',step:0.5,min:0,max:35,proc:'tabela regressiva acima de 720 dias',
+     ajuda:'A MP 1.303/2025, que criaria alíquota única de 17,5%, foi rejeitada na Câmara por 251 a 193. Em 2026 vale a tabela regressiva e LCI/LCA seguem isentas.'},
+    {k:'quedaTaxaDecumulacao',label:'Queda da taxa na aposentadoria',tipo:'pct',step:0.1,min:0,max:3,
+     ajuda:'Por risco de sequência e de reinvestimento — não pela inclinação da curva, que hoje está invertida. Aplicada em rampa nos 5 anos anteriores.'},
+    {k:'irpfIsencao',label:'Isenção de IRPF na renda mensal',tipo:'moeda',esc:'dinheiroMes',proc:'Lei 15.270/2025 ⚠️'},
+    {k:'irpfAliquota',label:'IRPF acima da isenção',tipo:'pctSimples',step:0.5,min:0,max:30}
+  ]
+};
+
+/* ---------- montagem dos campos ---------- */
+const refs = {};                 // k -> {inp, rng, esc, tipo}
+function montarCampos(){
+  for(const [gid,lista] of Object.entries(GRUPOS)){
+    const el = document.getElementById(gid);
+    if(!el) continue;
+    el.innerHTML = lista.map(campoHTML).join('');
+    for(const c of lista){
+      const inp = document.getElementById('f_'+c.k);
+      const rng = document.getElementById('f_'+c.k+'_r');
+      const esc = c.esc ? ESC[c.esc] : null;
+      if(rng && esc) rng.max = String(esc.max);
+      refs[c.k] = {inp, rng, esc, tipo:c.tipo, label:c.label, fora:document.getElementById('f_'+c.k+'_f')};
+      ligar(c.k);
+    }
+  }
+}
+
+/* modelo -> tela */
+function escreveCampo(k){
+  const r = refs[k]; if(!r || !r.inp) return;
+  const v = S[k], foco = document.activeElement === r.inp;
+  if(r.tipo==='moeda'){
+    if(!foco) r.inp.value = fNum.format(Math.round(v));
+    if(r.rng){
+      r.rng.value = String(r.esc.pos(v));
+      r.rng.setAttribute('aria-valuetext', brl(v));
+      if(r.fora) r.fora.hidden = v <= r.esc.marcos[r.esc.marcos.length-1].ate;
+    }
+  } else if(r.tipo==='pct'){
+    if(!foco) r.inp.value = String(+(v*100).toFixed(3)).replace('.',',');
+  } else if(r.tipo==='pctSimples'){
+    if(!foco) r.inp.value = String(+(v*100).toFixed(2));
+  } else if(r.tipo==='fator'){
+    if(!foco) r.inp.value = String(v);
+  } else if(r.tipo==='idade'){
+    if(!foco) r.inp.value = String(v);
+    if(r.rng){ r.rng.value = String(v); r.rng.setAttribute('aria-valuetext', idadeTxt(v)); }
+  } else if(r.tipo==='escolha'){
+    r.inp.value = v;
+  }
+}
+const escreveTudo = () => { for(const k in refs) escreveCampo(k); };
+
+/* tela -> modelo */
+function ligar(k){
+  const r = refs[k]; if(!r || !r.inp) return;
+  if(r.tipo==='moeda'){
+    // acumulador de dígitos: caret sempre no fim; editar no meio é impossível de propósito
+    r.inp.addEventListener('input', () => {
+      const dig = r.inp.value.replace(/\D/g,'').slice(0,9);
+      const v = dig === '' ? 0 : parseInt(dig,10);
+      S[k] = v;
+      r.inp.value = dig === '' ? '' : fNum.format(v);
+      r.inp.setSelectionRange(r.inp.value.length, r.inp.value.length);
+      if(r.rng){
+        r.rng.value = String(r.esc.pos(v));
+        r.rng.setAttribute('aria-valuetext', brl(v));
+        if(r.fora) r.fora.hidden = v <= r.esc.marcos[r.esc.marcos.length-1].ate;
+      }
+      agendar();
+    });
+    r.inp.addEventListener('blur', () => { escreveCampo(k); anunciar(); });
+    if(r.rng) r.rng.addEventListener('input', () => {
+      const v = r.esc.valor(parseInt(r.rng.value,10));
+      S[k] = v;                                    // nunca reler o value depois do snap
+      r.rng.setAttribute('aria-valuetext', brl(v));
+      if(document.activeElement !== r.inp) r.inp.value = fNum.format(v);
+      if(r.fora) r.fora.hidden = true;
+      agendar();
+    });
+  } else if(r.tipo==='idade'){
+    const aplica = src => {
+      const v = parseInt(String(src.value).replace(/\D/g,''),10);
+      if(!isFinite(v)) return;
+      S[k] = v;
+      if(src !== r.inp && document.activeElement !== r.inp) r.inp.value = String(v);
+      if(src !== r.rng && r.rng) r.rng.value = String(v);
+      if(r.rng) r.rng.setAttribute('aria-valuetext', idadeTxt(v));
+      agendar();
+    };
+    r.inp.addEventListener('input', () => aplica(r.inp));
+    r.inp.addEventListener('blur',  () => { S[k] = clampIdade(k,S[k]); coerirIdades(); escreveTudo(); agendar(); anunciar(); });
+    if(r.rng){
+      r.rng.addEventListener('input',  () => aplica(r.rng));
+      r.rng.addEventListener('change', () => { S[k] = clampIdade(k,S[k]); coerirIdades(); escreveTudo(); agendar(); anunciar(); });
+    }
+  } else if(r.tipo==='escolha'){
+    r.inp.addEventListener('change', () => { S[k] = r.inp.value; agendar(); anunciar(); });
+  } else {
+    const div = r.tipo==='fator' ? 1 : 100;
+    r.inp.addEventListener('input', () => {
+      const v = parseFloat(String(r.inp.value).replace(',','.'));
+      if(isFinite(v)){ S[k] = v/div; agendar(); }
+    });
+    r.inp.addEventListener('blur', () => { escreveCampo(k); anunciar(); });
+  }
+}
+function clampIdade(k,v){
+  const lim = {idadeAtual:[18,80], idadeAposentadoria:[18,95], idadeHorizonte:[30,115], inssIdade:[50,80]}[k];
+  return lim ? Math.min(Math.max(v,lim[0]),lim[1]) : v;
+}
+/** as três idades têm de ficar em ordem; sem isto o horizonte menor que a aposentadoria vira NaN */
+function coerirIdades(){
+  S.idadeAtual = clampIdade('idadeAtual', S.idadeAtual);
+  S.idadeAposentadoria = Math.max(S.idadeAposentadoria, S.idadeAtual);
+  S.idadeHorizonte = Math.max(S.idadeHorizonte, S.idadeAposentadoria + 1);
+}
+
+/* ---------- metas: lista + folha ---------- */
+const LIM_METAS = 12;
+let rascunho = null, idxRascunho = -1, desfazer = null, tDesfazer = 0;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const CAMADAS = {essencial:'Essencial', importante:'Importante', sonho:'Sonho'};
+const TIPOS   = {pontual:'Uma vez', recorrente:'Repetida', financiada:'Financiada'};
+
+function pintarMetas(){
+  const ul  = document.getElementById('listaMetas');
+  const por = (ultimo && ultimo.resumo) ? ultimo.resumo : [];
+  if(!S.metas.length){
+    ul.innerHTML = `<li><p class="nota" style="padding:14px 4px">Nenhuma meta ainda. A aposentadoria sozinha já está no cálculo — use os atalhos abaixo para acrescentar o resto da vida.</p></li>`;
+  } else {
+    ul.innerHTML = S.metas.map((m,i) => {
+      const r = por[i] || {};
+      const fr = r.fr ?? null;
+      let estado = '';
+      if(!m.ativa) estado = `<span class="estado">fora do cálculo</span>`;
+      else if(r.status==='adiada')     estado = `<span class="estado atraso">adiada ${r.adiadaMeses} ${r.adiadaMeses===1?'mês':'meses'}</span>`;
+      else if(r.status==='reduzida')   estado = `<span class="estado atraso">versão mais barata: ${brlMil(r.pago)}</span>`;
+      else if(r.status==='incompleta') estado = `<span class="estado atraso">${r.pagos} de ${r.total} acontecem</span>`;
+      else if(r.status==='nao-aconteceu') estado = `<span class="estado falha">não acontece</span>`;
+      const extra = [];
+      if(m.tipo==='recorrente') extra.push(`a cada ${m.periodicidadeAnos} ${m.periodicidadeAnos===1?'ano':'anos'}, ${m.repeticoes}×`);
+      if(m.tipo==='financiada') extra.push(`entrada ${brlMil((m.valorHoje||0)*(m.financiamento?.percEntrada ?? .25))} + ${m.financiamento?.prazoAnos ?? 25} anos de prestação`);
+      if(m.spreadReal) extra.push(`sobe IPCA+${(m.spreadReal*100).toFixed(1).replace('.',',')}%`);
+      const cm = r.custoMeses;
+      if(cm >= 1) extra.push(`custa ${dur(cm)} de trabalho`);
+      else if(cm <= -1) extra.push(`tirá-la antecipa outras metas e o dinheiro acaba ${dur(-cm)} antes`);
+      else if(r.viabiliza) extra.push('é ela que faz o dinheiro acabar');
+      else if(r.sobraSemEla > 1) extra.push(`sem ela sobrariam ${brlMil(r.sobraSemEla)} a mais aos ${S.idadeHorizonte}`);
+      return `<li>
+        <div class="meta-linha">
+          <button type="button" class="meta-btn" data-editar="${i}">
+            <span class="n1"><span class="selo" aria-hidden="true">${i+1}</span>
+              <span>${esc(m.nome||'Meta')}</span>${estado}</span>
+            <span class="n2">${brlMil(m.valorHoje||0)} aos ${m.idadeAlvo} · ${CAMADAS[m.camada]}${extra.length?' · '+extra.join(' · '):''}</span>
+            ${fr!=null?`<span class="barra" aria-hidden="true"><i style="width:${Math.round(fr*100)}%"></i></span>`:''}
+          </button>
+          <button type="button" class="menu-btn" data-alternar="${i}"
+            aria-pressed="${m.ativa?'true':'false'}"
+            aria-label="${m.ativa?'Tirar':'Pôr'} ${esc(m.nome||'meta')} ${m.ativa?'do':'no'} cálculo">${m.ativa?'◉':'○'}</button>
+        </div></li>`;
+    }).join('');
+  }
+  const btn = document.getElementById('btnNovaMeta');
+  btn.disabled = S.metas.length >= LIM_METAS;
+  document.getElementById('avisoMetas').textContent =
+    S.metas.length >= LIM_METAS ? `Limite de ${LIM_METAS} metas. Para acrescentar outra, exclua uma.`
+    : `${S.metas.length} de ${LIM_METAS} metas. Toque numa linha para editar; o ◉ tira ou põe a meta no cálculo sem apagá-la.`;
+}
+
+const ATALHOS = {
+  viagem:    {nome:'Viagem',    camada:'sonho',      tipo:'recorrente', periodicidadeAnos:2, repeticoes:10},
+  carro:     {nome:'Carro',     camada:'importante', tipo:'recorrente', periodicidadeAnos:8, repeticoes:3},
+  casa:      {nome:'Casa',      camada:'essencial',  tipo:'financiada',
+              financiamento:{percEntrada:.25, custosTransacao:.05, prazoAnos:25, jurosRealAA:.055}},
+  mba:       {nome:'MBA',       camada:'importante', tipo:'pontual', spreadReal:.015},
+  casamento: {nome:'Casamento', camada:'sonho',      tipo:'pontual'}
+};
+function novaMeta(preset){
+  abrirFolha(Object.assign({
+    ativa:true, nome:'', camada:'importante', tipo:'pontual', valorHoje:0,
+    idadeAlvo: Math.min(S.idadeAtual + 5, Math.max(S.idadeAtual + 1, S.idadeAposentadoria - 1)),
+    spreadReal:0, aoFaltarDinheiro:'adiar', adiamentoMaximoMeses:60, pisoPercentual:.6,
+    periodicidadeAnos:2, repeticoes:5
+  }, preset||{}), -1);
+}
+
+/* o editor trabalha sobre uma CÓPIA: sem isso o gráfico treme enquanto se digita
+   e "Cancelar" não teria como voltar */
+const CORPO_FOLHA = `
+  <div class="campo"><label for="mNome"><span>Nome</span></label>
+    <input type="text" id="mNome" maxlength="40" autocomplete="off"></div>
+  <div class="par">
+    <div class="campo"><label for="mValor"><span>Custo em reais de hoje</span></label>
+      <div class="entrada"><div class="moeda"><span class="simb" aria-hidden="true">R$</span>
+        <input type="text" inputmode="numeric" id="mValor"></div></div></div>
+    <div class="campo"><label for="mIdade"><span>Quando (sua idade)</span></label>
+      <div class="entrada"><input type="number" id="mIdade" min="18" max="115" step="1"><span class="unid">anos</span></div></div>
+  </div>
+  <div class="campo"><span class="lab" id="lblCamada">Prioridade</span>
+    <div class="chips" role="group" aria-labelledby="lblCamada">
+      <button type="button" class="chip" data-chip="camada" data-valor="essencial"  aria-pressed="false">Essencial</button>
+      <button type="button" class="chip" data-chip="camada" data-valor="importante" aria-pressed="false">Importante</button>
+      <button type="button" class="chip" data-chip="camada" data-valor="sonho"      aria-pressed="false">Sonho</button>
+    </div>
+    <span class="ajuda">Quando duas metas caem no mesmo mês e o dinheiro não dá para as duas, a essencial passa na frente. Isso é o que faz a prioridade decidir algo em vez de ser etiqueta.</span></div>
+  <div class="campo"><span class="lab" id="lblTipo">Tipo</span>
+    <div class="chips" role="group" aria-labelledby="lblTipo">
+      <button type="button" class="chip" data-chip="tipo" data-valor="pontual"    aria-pressed="false">Uma vez</button>
+      <button type="button" class="chip" data-chip="tipo" data-valor="recorrente" aria-pressed="false">Repetida</button>
+      <button type="button" class="chip" data-chip="tipo" data-valor="financiada" aria-pressed="false">Financiada</button>
+    </div></div>
+  <div class="par" id="blocoRepete">
+    <div class="campo"><label for="mPeriodo"><span>A cada</span></label>
+      <div class="entrada"><input type="number" id="mPeriodo" min="1" max="30" step="1"><span class="unid">anos</span></div></div>
+    <div class="campo"><label for="mRepete"><span>Quantas vezes</span></label>
+      <div class="entrada"><input type="number" id="mRepete" min="1" max="60" step="1"><span class="unid">×</span></div></div>
+  </div>
+  <div id="blocoFin">
+    <div class="par">
+      <div class="campo"><label for="mEntrada"><span>Entrada</span></label>
+        <div class="entrada"><input type="number" id="mEntrada" min="0" max="100" step="5"><span class="unid">%</span></div></div>
+      <div class="campo"><label for="mCustos"><span>ITBI, escritura e mudança</span></label>
+        <div class="entrada"><input type="number" id="mCustos" min="0" max="20" step="1"><span class="unid">%</span></div></div>
+    </div>
+    <div class="par">
+      <div class="campo"><label for="mPrazo"><span>Prazo</span></label>
+        <div class="entrada"><input type="number" id="mPrazo" min="1" max="40" step="1"><span class="unid">anos</span></div></div>
+      <div class="campo"><label for="mJuros"><span>Juro real do financiamento</span></label>
+        <div class="entrada"><input type="number" id="mJuros" min="0" max="15" step="0.1"><span class="unid">% a.a.</span></div></div>
+    </div>
+    <p class="nota">Amortização <strong>SAC</strong>, que é a dominante no crédito imobiliário brasileiro: a prestação começa alta e cai. Durante a acumulação ela sai do seu aporte; depois de parar de trabalhar, entra no gasto mensal. O imóvel <strong>não</strong> entra como patrimônio — esta ferramenta não compara comprar com alugar.</p>
+  </div>
+  <details><summary class="nota" style="cursor:pointer;min-height:44px;display:flex;align-items:center">Detalhes: inflação própria e o que fazer se faltar dinheiro</summary>
+    <div class="campo" style="margin-top:12px"><label for="mSpread"><span>Esta meta sobe acima da inflação</span></label>
+      <div class="entrada"><input type="number" id="mSpread" min="-5" max="10" step="0.5"><span class="unid">p.p. a.a.</span></div>
+      <span class="ajuda">Zero significa que o custo fica <em>constante em reais de hoje</em> — é o certo para viagem, carro e casamento. Educação costuma subir acima do IPCA (⚠️ estimativa: +1 a 2 p.p.); saúde, mais ainda (❓ sem série recente).</span></div>
+    <div class="campo"><label for="mRegra"><span>Se o dinheiro não der</span></label>
+      <select id="mRegra">
+        <option value="adiar">Adiar até dar</option>
+        <option value="reduzir">Fazer uma versão mais barata</option>
+        <option value="cancelar">Desistir</option>
+      </select></div>
+    <div class="campo" id="blocoAdiar"><label for="mAdiamento"><span>Adiar no máximo</span></label>
+      <div class="entrada"><input type="number" id="mAdiamento" min="0" max="240" step="6"><span class="unid">meses</span></div></div>
+    <div class="campo" id="blocoPiso"><label for="mPiso"><span>Versão mínima aceitável</span></label>
+      <div class="entrada"><input type="number" id="mPiso" min="10" max="100" step="5"><span class="unid">% do custo</span></div></div>
+    <div class="campo"><label for="mAtiva" style="flex-direction:row;align-items:center;gap:8px">
+      <input type="checkbox" id="mAtiva" style="width:auto;min-height:auto"><span>Incluir no cálculo</span></label></div>
+  </details>`;
+
+function abrirFolha(meta, i){
+  rascunho = structuredClone(meta); idxRascunho = i;
+  const d = document.getElementById('dlgMeta'), q = s => d.querySelector(s);
+  q('#dlgTit').textContent = i < 0 ? 'Nova meta' : 'Editar meta';
+  q('#mNome').value   = rascunho.nome || '';
+  q('#mValor').value  = rascunho.valorHoje ? fNum.format(rascunho.valorHoje) : '';
+  q('#mIdade').value  = rascunho.idadeAlvo;
+  q('#mAtiva').checked = rascunho.ativa !== false;
+  q('#mSpread').value = +((rascunho.spreadReal||0)*100).toFixed(2);
+  q('#mPeriodo').value = rascunho.periodicidadeAnos || 2;
+  q('#mRepete').value  = rascunho.repeticoes || 5;
+  q('#mRegra').value   = rascunho.aoFaltarDinheiro || 'adiar';
+  q('#mAdiamento').value = rascunho.adiamentoMaximoMeses ?? 60;
+  q('#mPiso').value      = Math.round((rascunho.pisoPercentual ?? .6)*100);
+  const f = rascunho.financiamento || {percEntrada:.25, custosTransacao:.05, prazoAnos:25, jurosRealAA:.055};
+  q('#mEntrada').value = Math.round(f.percEntrada*100);
+  q('#mCustos').value  = Math.round(f.custosTransacao*100);
+  q('#mPrazo').value   = f.prazoAnos;
+  q('#mJuros').value   = +(f.jurosRealAA*100).toFixed(2);
+  pintarChips('camada', rascunho.camada); pintarChips('tipo', rascunho.tipo);
+  q('#btnExcluir').hidden = i < 0;
+  visFolha();
+  d.showModal();
+  requestAnimationFrame(()=>q('#mNome').focus());
+}
+function pintarChips(grupo, valor){
+  document.querySelectorAll(`[data-chip="${grupo}"]`).forEach(b =>
+    b.setAttribute('aria-pressed', b.dataset.valor === valor ? 'true' : 'false'));
+}
+function visFolha(){
+  const q = s => document.querySelector(s);
+  q('#blocoRepete').hidden = rascunho.tipo !== 'recorrente';
+  q('#blocoFin').hidden    = rascunho.tipo !== 'financiada';
+  q('#blocoAdiar').hidden  = q('#mRegra').value !== 'adiar';
+  q('#blocoPiso').hidden   = q('#mRegra').value !== 'reduzir';
+}
+function salvarFolha(){
+  const q = s => document.querySelector(s);
+  const num = s => { const v = parseFloat(String(s).replace(',','.')); return isFinite(v) ? v : 0; };
+  const int = (s,d) => { const v = parseInt(s,10); return isFinite(v) ? v : d; };
+  rascunho.nome      = q('#mNome').value.trim().slice(0,40) || 'Meta';
+  rascunho.valorHoje = Math.min(parseInt(q('#mValor').value.replace(/\D/g,''),10) || 0, 99999999);
+  rascunho.idadeAlvo = Math.min(Math.max(int(q('#mIdade').value, S.idadeAtual), S.idadeAtual), S.idadeHorizonte);
+  rascunho.ativa     = q('#mAtiva').checked;
+  rascunho.spreadReal = Math.min(Math.max(num(q('#mSpread').value)/100, -.05), .10);
+  rascunho.periodicidadeAnos = Math.max(1, int(q('#mPeriodo').value, 2));
+  rascunho.repeticoes        = Math.max(1, int(q('#mRepete').value, 5));
+  rascunho.aoFaltarDinheiro  = q('#mRegra').value;
+  rascunho.adiamentoMaximoMeses = Math.max(0, int(q('#mAdiamento').value, 60));
+  rascunho.pisoPercentual = Math.min(1, Math.max(.1, int(q('#mPiso').value, 60)/100));
+  if(rascunho.tipo === 'financiada') rascunho.financiamento = {
+    percEntrada:     Math.min(1, Math.max(0, int(q('#mEntrada').value, 25)/100)),
+    custosTransacao: Math.max(0, int(q('#mCustos').value, 5)/100),
+    prazoAnos:       Math.max(1, int(q('#mPrazo').value, 25)),
+    jurosRealAA:     Math.max(0, num(q('#mJuros').value)/100)
+  };
+  if(idxRascunho < 0) S.metas.push(rascunho); else S.metas[idxRascunho] = rascunho;
+  document.getElementById('dlgMeta').close();
+  rascunho = null;
+  recalcular();
+}
+function excluirMeta(){
+  if(idxRascunho < 0) return;
+  desfazer = {i: idxRascunho, meta: S.metas[idxRascunho]};
+  S.metas.splice(idxRascunho, 1);
+  document.getElementById('dlgMeta').close();
+  const bar = document.getElementById('barraDesfazer');
+  bar.querySelector('#txtDesfazer').textContent = `"${desfazer.meta.nome}" excluída.`;
+  bar.hidden = false;
+  clearTimeout(tDesfazer);
+  tDesfazer = setTimeout(() => { bar.hidden = true; desfazer = null; }, 8000);
+  recalcular();
+}
+
+/* =========================================================================
+   CÁLCULO E PINTURA
+   ========================================================================= */
+let pendente = false;
+function agendar(){
+  if(!pendente){ pendente = true; requestAnimationFrame(()=>{ pendente = false; recalcular(); }); }
+  clearTimeout(tDetalhe); tDetalhe = setTimeout(detalharMetas, 160);   // detalhe caro fora do frame
+}
+
+function aplicarEstresse(st){
+  if(estresse !== 'cedo') return st;
+  const x = structuredClone(st);
+  x.idadeAposentadoria = Math.max(x.idadeAtual + 1, x.idadeAposentadoria - 5);
+  x.idadeHorizonte = Math.max(x.idadeHorizonte, x.idadeAposentadoria + 1);
+  return x;
+}
+/** opções do motor para o teste de estresse ativo */
+function opcoesEstresse(st){
+  const mA = Math.round((st.idadeAposentadoria - st.idadeAtual) * 12);
+  if(estresse === 'crash')  // −30% acumulados nos 3 primeiros anos de saque: risco de sequência
+    return {choque:{mesInicio: mA + 1, mesFim: mA + 36, fator: Math.pow(0.70, 1/3) - 1}};
+  if(estresse === 'renda'){ // 18 meses sem renda, daqui a 2 anos
+    const i = 25, f = i + 17;
+    return {pausaAporte:{mesInicio:i, mesFim:f}, semRenda:{mesInicio:i, mesFim:f}};
+  }
+  return {};
+}
+
+function recalcular(){
+  coerirIdades();
+  const st = aplicarEstresse(S);
+  const opts = opcoesEstresse(st);
+
+  const sims = CENARIOS.map(c => {
+    const e = entradaCenario(st, c);
+    return {c, e, r: simular(e, opts)};
+  });
+  const base = sims[1];
+
+  // modo "quanto dá para gastar": resolve o discricionário que zera no horizonte
+  let rendaResolvida = null;
+  if(S.modo === 'renda'){
+    rendaResolvida = resolverGasto(base.e);
+    if(rendaResolvida != null){
+      const e2 = {...base.e, gastoDiscricionario: rendaResolvida};
+      base.r = simular(e2, opts); base.e = e2;
+      sims[0].e = {...sims[0].e, gastoDiscricionario: rendaResolvida}; sims[0].r = simular(sims[0].e, opts);
+      sims[2].e = {...sims[2].e, gastoDiscricionario: rendaResolvida}; sims[2].r = simular(sims[2].e, opts);
+    }
+  }
+
+  const casc = alocacaoEmCascata(base.e, base.r);
+  const gr   = guardrails(base.e, base.r);
+  const tx   = taxaEfetiva(base.e);
+
+  ultimo = {sims, base: base.r, eBase: base.e, cascata: {
+    porMeta: casc.passivos.filter(p=>p.metaId>=0).map(p=>({i:p.metaId, fr:p.fr})),
+    passivos: casc.passivos, frTotal: casc.frTotal, sobra: casc.sobra
+  }, guard: gr, taxaEfetiva: tx, rendaResolvida, estresse};
+
+  ultimo.resumo = resumoMetas(base.r, ultimo.cascata);
+  desenharGrafico();
+  pintarResultado();
+  pintarMetas();
+  pintarCascata();
+  pintarPremissas();
+  pintarDecadas();
+  pintarEstresse();
+}
+
+function resumoMetas(r, casc){
+  const conta = new Map();
+  for(const ev of r.eventos){
+    const c = conta.get(ev.metaId) || {total:0, pagos:0, parciais:0};
+    c.total++;
+    if(ev.resolvido === 'pago') c.pagos++;
+    else if((ev.valorPago||0) > 0) c.parciais++;
+    conta.set(ev.metaId, c);
+  }
+  return S.metas.map((m,i) => {
+    const d = r.porMeta.get(i);
+    const fr = (casc.porMeta.find(x=>x.i===i)||{}).fr;
+    if(!m.ativa || !d) return {status:null, fr};
+    const c = conta.get(i) || {total:1, pagos:0, parciais:0};
+    let status = 'ok';
+    if(d.pago <= 0)                     status = 'nao-aconteceu';
+    else if(c.pagos + c.parciais < c.total) status = 'incompleta';
+    else if(c.parciais > 0)             status = 'reduzida';
+    else if(d.atrasoMax > 0)            status = 'adiada';
+    return {status, adiadaMeses:d.atrasoMax, pago:d.pago, previsto:d.previsto, fr,
+            total:c.total, pagos:c.pagos + c.parciais};
+  });
+}
+
+/** "sustentável indefinidamente" só quando a retirada cabe no rendimento em TODOS os meses
+    do último ano — não basta o saldo final ser alto. */
+function perpetuo(r){
+  const rm = mensal(r.rD);
+  for(let m = r.N - 11; m <= r.N; m++){
+    const B = r.serie[m-1], saque = B * (1 + rm) - r.serie[m];
+    if(B <= 0 || saque > B * rm + 1e-6) return false;
+  }
+  return true;
+}
+
+/* ---------- card de resultado ---------- */
+function pintarResultado(){
+  const {base, sims, guard} = ultimo;
+  const q = id => document.getElementById(id);
+  const gastoTotal = S.gastoEssencial + S.gastoDiscricionario +
+                     mensalidadeSaude(S.idadeAposentadoria, paraMotor(S).saude, S.idadeAtual);
+
+  if(S.modo === 'duracao'){
+    q('rotHeroi').textContent = 'O dinheiro dura até';
+    if(base.idadeEsgota == null){
+      const perp = perpetuo(base);
+      q('heroi').textContent = perp ? 'sempre' : `os ${S.idadeHorizonte}`;
+      q('heroi').classList.remove('alerta');
+      q('subHeroi').textContent = perp
+        ? `A carteira ainda cresce depois de parar de trabalhar: ${brlMil(base.serie[base.N])} aos ${S.idadeHorizonte}. Isso é folga, não erro.`
+        : `Sobram ${brlMil(base.serie[base.N])} aos ${S.idadeHorizonte}. Gasto do primeiro ano: ${brl(gastoTotal)} por mês em reais de hoje — ele muda depois, com os degraus do plano de saúde e a queda do lazer.`;
+    } else {
+      q('heroi').textContent = `os ${Math.floor(base.idadeEsgota)}`;
+      q('heroi').classList.toggle('alerta', base.idadeEsgota < S.idadeHorizonte - 0.5);
+      q('subHeroi').textContent = `Gasto do primeiro ano de aposentadoria: ${brl(gastoTotal)} por mês em reais de hoje. Você planejou até os ${S.idadeHorizonte}.`;
+    }
+  } else {
+    q('rotHeroi').textContent = 'Dá para gastar por mês';
+    const rr = ultimo.rendaResolvida;
+    if(rr == null){
+      q('heroi').textContent = '—';
+      q('subHeroi').textContent = 'Não há renda discricionária que feche a conta: nem zerando o lazer o essencial cabe no patrimônio. Mexa no aporte ou na idade.';
+      q('heroi').classList.add('alerta');
+    } else {
+      q('heroi').textContent = brlMil(S.gastoEssencial + rr);
+      q('heroi').classList.remove('alerta');
+      q('subHeroi').textContent = `Essencial ${brl(S.gastoEssencial)} + ${brl(rr)} de lazer, zerando exatamente aos ${S.idadeHorizonte}. Mais plano de saúde à parte.`;
+    }
+  }
+
+  q('rotIdadeApos').textContent = S.idadeAposentadoria;
+  q('patrim').textContent = brlMil(base.patrimonioLiquidoNaAposentadoria);
+  q('subPatrim').textContent = base.irDiferido > 1
+    ? `Já descontados ${brlMil(base.irDiferido)} de imposto que ainda não foram pagos. Bruto: ${brlMil(base.patrimonioNaAposentadoria)}.`
+    : 'Sem imposto a pagar na saída neste envelope.';
+
+  const idades = sims.map(s => s.r.idadeEsgota);
+  q('faixaTxt').textContent = S.modo === 'duracao'
+    ? idades.map(i => i == null ? '∞' : Math.floor(i)).join(' · ')
+    : sims.map(s => brlMil(s.r.patrimonioLiquidoNaAposentadoria)).join(' · ');
+
+  /* déficit + o menor ajuste que o fecha — nunca terminar num número ruim */
+  const alvo = S.idadeHorizonte;
+  const partes = [];
+  if(S.modo === 'duracao' && base.idadeEsgota != null && base.idadeEsgota < alvo - 0.5){
+    const faltam = Math.round((alvo - base.idadeEsgota) * 10) / 10;
+    const aporte = resolverAporte(ultimo.eBase);
+    const idade  = resolverIdadeAposentadoria(ultimo.eBase);
+    const gasto  = resolverGasto(ultimo.eBase);
+    partes.push(`Faltam <b>${faltam} anos</b> para chegar aos ${alvo}. O menor ajuste que fecha a conta, escolha um:`);
+    const op = [];
+    if(aporte != null && aporte > S.aporteMensal) op.push(`investir <b>${brl(aporte - S.aporteMensal)} a mais por mês</b>`);
+    if(idade != null && idade > S.idadeAposentadoria) op.push(`trabalhar até os <b>${idade.toFixed(1).replace('.',',')}</b>`);
+    if(gasto != null && gasto < S.gastoDiscricionario) op.push(`gastar <b>${brl(S.gastoDiscricionario - gasto)} a menos</b> de lazer por mês`);
+    partes.push(op.length ? op.join(' · ') : 'Nenhum ajuste isolado fecha a conta dentro das faixas testadas — é preciso combinar dois.');
+  } else {
+    partes.push(`<b>O plano fecha.</b> Dentro das premissas que você escolheu, o dinheiro cobre o gasto até os ${alvo}.`);
+    if(ultimo.cascata.sobra > 1) partes.push(`Ainda sobram ${brlMil(ultimo.cascata.sobra)} a valor presente depois de tudo.`);
+  }
+  if(guard) partes.push(`<span class="nota">Guardrails: se a carteira cair abaixo de <b>${brlMil(guard.corte)}</b>, corte o gasto em 10%; se passar de <b>${brlMil(guard.aumento)}</b>, pode aumentar 10%. Taxa de retirada inicial: ${pct(guard.taxaInicial)}.</span>`);
+  document.getElementById('ajuste').innerHTML = partes.join(' ');
+
+  const div = sims.filter(s => (s.r.insuficiencias > 0)).length;
+  document.getElementById('notaFaixa').innerHTML =
+    `A faixa são <strong>três premissas</strong>, não um intervalo de confiança: não existe "90% de chance" aqui. ` +
+    (div ? `Em ${div} dos 3 cenários alguma meta não acontece como planejado. ` : '') +
+    `Cada cenário é o mesmo plano com juro real contratado de ${pct(Math.max(0,S.spread+CENARIOS[0].dSpread))}, ${pct(S.spread)} e ${pct(S.spread+CENARIOS[2].dSpread)}. ` +
+    (ultimo.corteOtimista ? `O eixo segue o cenário base: o otimista chega a <strong>${brlMil(ultimo.corteOtimista)}</strong> e sai da escala, marcado pela hachura no topo.` : '');
+}
+
+function anunciar(){
+  if(!ultimo) return;
+  const b = ultimo.base;
+  const txt = S.modo === 'duracao'
+    ? (b.idadeEsgota == null
+        ? `O dinheiro dura até os ${S.idadeHorizonte}, com ${brlMil(b.serie[b.N])} de sobra. Patrimônio líquido aos ${S.idadeAposentadoria}: ${brlMil(b.patrimonioLiquidoNaAposentadoria)}.`
+        : `O dinheiro dura até os ${Math.floor(b.idadeEsgota)}. Patrimônio líquido aos ${S.idadeAposentadoria}: ${brlMil(b.patrimonioLiquidoNaAposentadoria)}.`)
+    : (ultimo.rendaResolvida == null ? 'Não há renda que feche a conta com estas premissas.'
+        : `Dá para gastar ${brlMil(S.gastoEssencial + ultimo.rendaResolvida)} por mês até os ${S.idadeHorizonte}.`);
+  document.getElementById('anuncio').textContent = txt;
+}
+
+/* ---------- gráfico ---------- */
+const SVGNS = 'http://www.w3.org/2000/svg';
+let ultimoW = 0;
+function el(tag, attrs, txt){
+  const n = document.createElementNS(SVGNS, tag);
+  for(const k in attrs) n.setAttribute(k, attrs[k]);
+  if(txt != null) n.textContent = txt;
+  return n;
+}
+function ticksBons(max, n){
+  if(!(max > 0)) return [0, 1];
+  const bruto = max / n, mag = Math.pow(10, Math.floor(Math.log10(bruto)));
+  const passo = [1,2,2.5,5,10].map(x=>x*mag).find(x => x >= bruto) || 10*mag;
+  const out = []; for(let v=0; v <= max + passo*1e-9; v += passo) out.push(v);
+  // a escada 1/2/2,5/5/10 pode parar abaixo do máximo: garantir que o topo cobre o dado
+  while(out[out.length-1] < max) out.push(out[out.length-1] + passo);
+  return out;
+}
+
+function desenharGrafico(){
+  const svg = document.getElementById('graf');
+  const box = svg.parentElement;
+  const W = Math.round(box.clientWidth) || 360;
+  const H = svg.clientHeight || 260;
+  ultimoW = W;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const estreito = W < 640;
+  const ml = estreito ? 46 : 60, mr = 12, mt = 12, mb = 26;
+  const x0 = ml, x1 = W - mr, y0 = mt, y1 = H - mb;
+
+  const {sims, base} = ultimo;
+  const N = base.N, i0 = S.idadeAtual;
+  // A escala segue o cenário BASE, não o otimista: senão um IPCA+8% por 60 anos
+  // estica o eixo até os milhões e achata justamente o plano que se quer ler.
+  const maxBase = Math.max(...base.serie), maxTudo = Math.max(1, ...sims.map(s => Math.max(...s.r.serie)));
+  const tks = ticksBons(Math.max(1, maxBase*1.08), estreito ? 3 : 5);
+  const yMax = tks[tks.length-1];
+  const cortaOtimista = maxTudo > yMax * 1.02;
+  const X = m => x0 + (m/N) * (x1-x0);
+  const Y = v => y1 - (v/yMax) * (y1-y0);
+  const passo = Math.max(1, Math.round(N/360));
+
+  const g = {grade:[], faixa:[], linhas:[], metas:[], anot:[], eixos:[]};
+
+  // grade + rótulos Y
+  for(const t of tks){
+    g.grade.push(el('line',{x1:x0,x2:x1,y1:Y(t),y2:Y(t),stroke:'var(--line)','stroke-width':1}));
+    g.eixos.push(el('text',{x:x0-6,y:Y(t)+4,'text-anchor':'end',class:'eixo'}, t===0 ? 'R$ 0' : eixoBRL(t)));
+  }
+  // eixo X: idades de 10 em 10 + a idade de aposentadoria (obrigatória)
+  const marcasX = new Set([i0, S.idadeAposentadoria, S.idadeHorizonte]);
+  for(let a = Math.ceil(i0/10)*10; a < S.idadeHorizonte; a += 10) marcasX.add(a);
+  for(const a of marcasX){
+    const m = Math.round((a-i0)*12); if(m<0||m>N) continue;
+    g.eixos.push(el('text',{x:X(m), y:H-8, 'text-anchor': m===0?'start':(m===N?'end':'middle'), class:'eixo'}, String(a)));
+  }
+  // linha vertical da aposentadoria
+  const mA = base.mAposent;
+  g.grade.push(el('line',{x1:X(mA),x2:X(mA),y1:y0,y2:y1,stroke:'var(--line-forte)','stroke-width':1.5,'stroke-dasharray':'3 4'}));
+  g.anot.push(el('text',{x:X(mA)+5, y:y0+24, class:'anot'}, 'para de trabalhar'));
+
+  // faixa: polígono só onde AMBOS os extremos são > 0
+  const pes = sims[0].r.serie, oti = sims[2].r.serie;
+  let ini = -1;
+  const blocos = [];
+  for(let m=0;m<=N;m++){
+    const ok = pes[m] > 0 && oti[m] > 0;
+    if(ok && ini<0) ini = m;
+    if((!ok || m===N) && ini>=0){ blocos.push([ini, ok?m:m-1]); ini = -1; }
+  }
+  for(const [a,b] of blocos){
+    if(b-a < 1) continue;
+    let d = `M ${X(a).toFixed(1)} ${Y(oti[a]).toFixed(1)}`;
+    for(let m=a+passo;m<=b;m+=passo) d += ` L ${X(m).toFixed(1)} ${Y(oti[m]).toFixed(1)}`;
+    d += ` L ${X(b).toFixed(1)} ${Y(oti[b]).toFixed(1)}`;
+    for(let m=b;m>=a;m-=passo) d += ` L ${X(m).toFixed(1)} ${Y(pes[m]).toFixed(1)}`;
+    d += ' Z';
+    g.faixa.push(el('path',{d, fill:'var(--faixa)', stroke:'none'}));
+  }
+
+  // linhas
+  const cam = (serie, cor, larg, dash) => {
+    let d = '', dentro = false;
+    for(let m=0;m<=N;m+=passo){
+      const v = serie[m];
+      if(v <= 0 && m > mA){ dentro = false; continue; }
+      d += (dentro?' L ':' M ') + X(m).toFixed(1) + ' ' + Y(v).toFixed(1);
+      dentro = true;
+    }
+    const a = {d, fill:'none', stroke:cor, 'stroke-width':larg, 'stroke-linejoin':'round', 'stroke-linecap':'round'};
+    if(dash) a['stroke-dasharray'] = dash;
+    return el('path', a);
+  };
+  g.linhas.push(cam(sims[0].r.serie, 'var(--accent)', 1.6, '6 5'));
+  g.linhas.push(cam(sims[2].r.serie, 'var(--accent)', 1.6, null));
+  g.linhas[1].setAttribute('opacity','.55');
+  g.linhas[0].setAttribute('opacity','.55');
+  g.linhas.push(cam(base.serieRes, 'var(--reserva)', 1.4, '2 3'));
+  g.linhas.push(cam(base.serie, 'var(--accent)', 2.6, null));
+
+  // degraus das metas
+  const marcas = base.degraus.filter(d => d.valor > 0);
+  const usados = [];
+  for(const d of marcas){
+    const x = X(d.mes), topoY = Y(base.serie[d.mes]);
+    const idx = d.metaId + 1;
+    const grp = el('g',{tabindex:'0', role:'img'});
+    grp.appendChild(el('title',null, `Meta ${idx}: ${d.nome}, ${brlMil(d.valor)} aos ${Math.round(S.idadeAtual + d.mes/12)}`));
+    grp.appendChild(el('rect',{x:x-22, y:y1-30, width:44, height:30, fill:'transparent'}));  // alvo de toque
+    grp.appendChild(el('path',{d:`M ${x-5} ${y1} L ${x+5} ${y1} L ${x} ${y1-8} Z`, fill:'var(--meta)'}));
+    grp.appendChild(el('line',{x1:x,x2:x,y1:y1-8,y2:topoY,stroke:'var(--meta)','stroke-width':1,'stroke-dasharray':'2 3',opacity:'.5'}));
+    /* Só o número, em qualquer largura. O plano previa rótulos com nome acima de 640px,
+       mas cinco metas entre 37 e 47 anos ocupam 170px de eixo: nenhum resolvedor de colisão
+       cabe cinco nomes ali. A legenda é a lista numerada de metas logo abaixo do gráfico. */
+    let faixa = 0;
+    while(faixa < 3 && usados.some(u => u.faixa === faixa && Math.abs(u.x - x) < 11)) faixa++;
+    usados.push({x, faixa: Math.min(faixa,2)});
+    grp.appendChild(el('text',{x, y: y1 - 11 - Math.min(faixa,2)*11, 'text-anchor':'middle', class:'numeta'},
+      String(idx)));
+    g.metas.push(grp);
+  }
+
+  // anotação de esgotamento (nunca inferida de onde a linha toca o eixo)
+  if(base.idadeEsgota != null){
+    const m = Math.round((base.idadeEsgota - i0)*12);
+    const x = Math.min(X(m), x1-4);
+    g.anot.push(el('line',{x1:x,x2:x,y1:y0,y2:y1,stroke:'var(--alerta)','stroke-width':1.5}));
+    g.anot.push(el('circle',{cx:x, cy:y1, r:4, fill:'var(--alerta)'}));
+    const dir = x > (x0+x1)/2 ? 'end' : 'start';
+    g.anot.push(el('text',{x: x + (dir==='end'?-6:6), y:y0+26, 'text-anchor':dir, class:'anot alerta'},
+      `acaba aos ${Math.floor(base.idadeEsgota)}`));
+  }
+
+  if(cortaOtimista){   // faixa hachurada: o olho lê "cortado" sem precisar de legenda
+    g.anot.push(el('rect',{x:x0, y:y0-2, width:Math.max(1,x1-x0), height:7,
+                           fill:'url(#hachura)', color:'var(--accent)', opacity:'.8'}));
+  }
+  document.getElementById('recorte').replaceChildren(
+    el('rect',{x:x0, y:y0-2, width:Math.max(1,x1-x0), height:Math.max(1,y1-y0+4)}));
+  for(const [k,v] of Object.entries(g)){
+    const node = document.getElementById('g'+k[0].toUpperCase()+k.slice(1));
+    node.replaceChildren(...v);
+  }
+  ultimo.corteOtimista = cortaOtimista ? maxTudo : 0;
+  document.getElementById('grafDesc').textContent =
+    `Patrimônio em reais de hoje dos ${i0} aos ${S.idadeHorizonte}. Pico de ${brlMil(Math.max(...base.serie))} por volta dos ${Math.round(i0 + base.serie.indexOf(Math.max(...base.serie))/12)}. ` +
+    (base.idadeEsgota == null ? `Não se esgota até o fim do horizonte.` : `Chega a zero aos ${Math.floor(base.idadeEsgota)}.`) +
+    ` ${marcas.length} metas marcadas na linha do tempo. Os números por década estão na tabela abaixo do gráfico.`;
+}
+
+/* ---------- tabelas ---------- */
+function pintarDecadas(){
+  const {base} = ultimo, i0 = S.idadeAtual;
+  const linhas = [];
+  for(let a = Math.ceil(i0/5)*5; a <= S.idadeHorizonte; a += 5){
+    const m = Math.round((a-i0)*12); if(m<0||m>base.N) continue;
+    const metas = base.degraus.filter(d => Math.abs(d.mes-m) < 30).map(d=>d.nome);
+    linhas.push(`<tr><td>${a}</td><td class="cifra">${brlMil(base.serie[m])}</td><td class="cifra">${brlMil(base.serieRes[m])}</td><td style="text-align:left;font-size:.78rem">${metas.join(', ')}</td></tr>`);
+  }
+  document.getElementById('tabDecadas').innerHTML =
+    `<thead><tr><th>Idade</th><th>Carteira</th><th>Reserva</th><th style="text-align:left">Metas por perto</th></tr></thead><tbody>${linhas.join('')}</tbody>`;
+}
+
+function pintarCascata(){
+  const c = ultimo.cascata;
+  const nomes = {0:'Essencial',1:'Importante',2:'Sonho'};
+  const linhas = c.passivos.map(p => {
+    const falta = p.pv - p.alocado;
+    return `<tr><td>${esc(p.nome)}</td><td style="text-align:left;font-size:.78rem">${nomes[p.camada]??''}</td>
+      <td class="cifra">${brlMil(p.pv)}</td><td class="cifra">${Math.round(p.fr*100)}%</td>
+      <td class="cifra">${falta > 1 ? brlMil(falta) : '—'}</td></tr>`;
+  }).join('');
+  document.getElementById('tabCascataMetas').innerHTML =
+    `<thead><tr><th>Compromisso</th><th style="text-align:left">Camada</th><th>Custo hoje</th><th>Coberto</th><th>Falta</th></tr></thead>
+     <tbody>${linhas}</tbody>
+     <tfoot><tr><th>Total</th><th></th><th class="cifra">${brlMil(c.passivos.reduce((s,p)=>s+p.pv,0))}</th>
+     <th class="cifra">${Math.round(c.frTotal*100)}%</th><th class="cifra">${c.sobra>1?'sobra '+brlMil(c.sobra):'—'}</th></tr></tfoot>`;
+}
+
+function pintarPremissas(){
+  const e = ultimo.eBase, c = ultimo.base.cascata;
+  const envNome = {direto:'título direto', isento:'isento', comecotas:'fundo com come-cotas'}[S.envelope];
+  document.getElementById('resumoPremissas').textContent =
+    `Premissas: IPCA ${pct(S.ipca)} · juro real IPCA+${pct(S.spread)} · prudência ${pp(S.prudencia)} · ${envNome} · taxa real líquida efetiva ${pct(ultimo.taxaEfetiva)}`;
+  const anos = S.idadeAposentadoria - S.idadeAtual;
+  document.getElementById('tabCascata').innerHTML = `
+    <tr><td>IPCA esperado</td><td class="cifra">${pct(S.ipca)}</td></tr>
+    <tr><td>+ juro real contratado</td><td class="cifra">+ ${pct(S.spread)}</td></tr>
+    <tr class="total"><td>= retorno nominal bruto</td><td class="cifra">${pct(c.nominalBruto)}</td></tr>
+    <tr><td>− custódia e administração</td><td class="cifra">− ${pct(S.custodia + S.taxaAdm)}</td></tr>
+    <tr><td>= nominal após taxas</td><td class="cifra">${pct(c.nominalAposTaxas)}</td></tr>
+    <tr><td>− inflação (deflator de Fisher, não subtração)</td><td class="cifra">− ${pct(S.ipca)}</td></tr>
+    <tr class="total"><td>= real antes do imposto</td><td class="cifra">${pct(c.realAposTaxas)}</td></tr>
+    <tr><td>− prêmio de prudência</td><td class="cifra">− ${pp(S.prudencia)}</td></tr>
+    <tr class="total"><td>= taxa real de projeto (é esta que roda no motor)</td><td class="cifra">${pct(c.realCrescimento)}</td></tr>
+    <tr class="nota"><td colspan="2">O imposto <strong>não</strong> aparece como linha desta cascata de propósito: ele é cobrado nos eventos de realização. Em ${anos} anos, no seu cenário, o efeito dele equivale a uma taxa real líquida de <strong>${pct(ultimo.taxaEfetiva)}</strong> — ${pp(c.realCrescimento - ultimo.taxaEfetiva)} abaixo da taxa de projeto. ${S.envelope==='comecotas' ? `O come-cotas sozinho custa <strong>${pct(1 - ultimo.base.patrimonioLiquidoNaAposentadoria / simular({...e, envelope:'isento', aliqIR:0}).patrimonioNaAposentadoria)}</strong> do patrimônio final.` : ''}</td></tr>`;
+}
+
+/* ---------- testes de estresse ---------- */
+const ESTRESSES = [
+  {id:'cedo',  nome:'Parar 5 anos antes',  txt:'46% dos aposentados pararam antes do que planejaram, e 76% deles por motivo fora do próprio controle: saúde, demissão, cuidar de alguém.'},
+  {id:'crash', nome:'Queda de 30% logo no começo', txt:'Risco de sequência: a mesma média de retorno machuca muito mais quando o tombo vem nos primeiros anos de saque. É por isso que a média não basta.'},
+  {id:'renda', nome:'18 meses sem renda',   txt:'A reserva de emergência é consumida primeiro; só depois a carteira. Os aportes param no período.'}
+];
+function pintarEstresse(){
+  const box = document.getElementById('grpEstresse');
+  if(!box.children.length){
+    box.innerHTML = ESTRESSES.map(t =>
+      `<button type="button" class="chip" data-estresse="${t.id}" aria-pressed="false">${t.nome}</button>`).join('');
+  }
+  box.querySelectorAll('[data-estresse]').forEach(b =>
+    b.setAttribute('aria-pressed', b.dataset.estresse === estresse ? 'true' : 'false'));
+  const t = ESTRESSES.find(x => x.id === estresse);
+  const p = document.getElementById('resEstresse');
+  if(!t){ p.textContent = 'Nenhum teste ativo. Cada um mostra o que acontece com o plano num cenário ruim específico.'; return; }
+  const b = ultimo.base;
+  p.innerHTML = `<strong>${t.nome}:</strong> ${t.txt}<br>` +
+    (b.idadeEsgota == null
+      ? `Mesmo assim o dinheiro chega aos ${S.idadeHorizonte}, com ${brlMil(b.serie[b.N])}.`
+      : `Neste cenário o dinheiro acaba aos <strong>${Math.floor(b.idadeEsgota)}</strong>.`) +
+    ` Patrimônio líquido aos ${S.idadeAposentadoria}: ${brlMil(b.patrimonioLiquidoNaAposentadoria)}.` +
+    ` <button type="button" class="btn" data-estresse="" style="margin-top:8px">Desligar o teste</button>`;
+}
+
+/* ---------- custo de oportunidade por meta: passe adiado, fora do frame ---------- */
+let tDetalhe = 0;
+function detalharMetas(){
+  if(!ultimo || !S.metas.length) return;
+  const refA = ultimo.base.idadeEsgota;
+  const refFim = ultimo.base.serie[ultimo.base.N];
+  S.metas.forEach((m,i) => {
+    if(!m.ativa) return;
+    const metas = S.metas.map((x,j) => j===i ? {...x, ativa:false} : x);
+    const r = simular(entradaCenario({...S, metas}, CENARIOS[1]), opcoesEstresse(S));
+    if(refA != null && r.idadeEsgota != null){
+      ultimo.resumo[i].custoMeses = Math.round((r.idadeEsgota - refA) * 12);
+    } else if(refA == null && r.idadeEsgota == null){
+      ultimo.resumo[i].sobraSemEla = r.serie[r.N] - refFim;
+    } else if(refA != null && r.idadeEsgota == null){
+      ultimo.resumo[i].viabiliza = true;
+    }
+  });
+  pintarMetas();
+}
+
+/* ---------- persistência: nada é salvo sozinho ---------- */
+const CHAVE = 'simap:v1:perfil';
+let temStorage = false;
+try { localStorage.setItem(CHAVE+':sonda','1'); localStorage.removeItem(CHAVE+':sonda'); temStorage = true; }
+catch(_) { temStorage = false; }
+
+function statusDados(txt){ document.getElementById('statusDados').textContent = txt; }
+
+function salvar(){
+  if(!temStorage){ statusDados('Este navegador não deixa salvar nada nesta página (modo anônimo ou armazenamento bloqueado). Use Exportar JSON.'); return; }
+  try { localStorage.setItem(CHAVE, JSON.stringify(S)); statusDados('Salvo neste navegador. Só aqui: nada é enviado para lugar nenhum.'); }
+  catch(_) { statusDados('Não consegui salvar (armazenamento cheio ou bloqueado). Use Exportar JSON.'); }
+}
+function apagar(){
+  try { localStorage.removeItem(CHAVE); } catch(_){}
+  statusDados('Dados apagados deste navegador.');
+}
+function carregarSalvo(){
+  if(!temStorage) return false;
+  let txt = null;
+  try { txt = localStorage.getItem(CHAVE); } catch(_) { return false; }
+  if(!txt) return false;
+  const r = validar(txt);
+  if(r.ok){ S = r.dados; statusDados('Carregado do seu navegador.'); return true; }
+  statusDados('Havia dados salvos, mas em formato que não reconheço. Mantive o exemplo.');
+  return false;
+}
+
+/** valida contra o schema do EXEMPLO: campo desconhecido é descartado, tipo errado reprova */
+function validar(txt){
+  let o;
+  try { o = JSON.parse(txt); } catch(_) { return {ok:false, erro:'não é um JSON válido'}; }
+  if(!o || typeof o !== 'object' || Array.isArray(o)) return {ok:false, erro:'o conteúdo não é um objeto'};
+  if(o.v !== 1) return {ok:false, erro:'versão de arquivo diferente de 1'};
+  const d = structuredClone(EXEMPLO);
+  for(const k in EXEMPLO){
+    if(k === 'metas' || k === 'v') continue;
+    if(!(k in o)) continue;
+    const esp = typeof EXEMPLO[k], got = typeof o[k];
+    if(esp !== got) return {ok:false, erro:`o campo "${k}" deveria ser ${esp}`};
+    if(esp === 'number' && !isFinite(o[k])) return {ok:false, erro:`o campo "${k}" não é um número finito`};
+    d[k] = o[k];
+  }
+  if('metas' in o){
+    if(!Array.isArray(o.metas)) return {ok:false, erro:'"metas" deveria ser uma lista'};
+    if(o.metas.length > LIM_METAS) return {ok:false, erro:`mais de ${LIM_METAS} metas`};
+    d.metas = [];
+    for(const m of o.metas){
+      if(!m || typeof m !== 'object') return {ok:false, erro:'uma das metas não é um objeto'};
+      if(!(m.camada in CAMADAS)) return {ok:false, erro:`camada desconhecida: ${m.camada}`};
+      if(!(m.tipo in TIPOS)) return {ok:false, erro:`tipo desconhecido: ${m.tipo}`};
+      if(!isFinite(m.valorHoje) || !isFinite(m.idadeAlvo)) return {ok:false, erro:`valores inválidos na meta "${m.nome}"`};
+      const lim = {ativa:m.ativa !== false, nome:String(m.nome||'Meta').slice(0,40), camada:m.camada, tipo:m.tipo,
+        valorHoje:Math.max(0,+m.valorHoje), idadeAlvo:Math.max(0,+m.idadeAlvo),
+        spreadReal:isFinite(m.spreadReal)?+m.spreadReal:0,
+        periodicidadeAnos:Math.max(1,+m.periodicidadeAnos||2), repeticoes:Math.max(1,+m.repeticoes||1),
+        aoFaltarDinheiro:['adiar','reduzir','cancelar'].includes(m.aoFaltarDinheiro)?m.aoFaltarDinheiro:'adiar',
+        adiamentoMaximoMeses:Math.max(0,+m.adiamentoMaximoMeses||0),
+        pisoPercentual:Math.min(1,Math.max(0,+m.pisoPercentual||0.6))};
+      if(m.tipo === 'financiada'){
+        const f = m.financiamento || {};
+        lim.financiamento = {percEntrada:Math.min(1,Math.max(0,+f.percEntrada||0.25)),
+          custosTransacao:Math.max(0,+f.custosTransacao||0), prazoAnos:Math.max(1,+f.prazoAnos||25),
+          jurosRealAA:Math.max(0,+f.jurosRealAA||0.055)};
+      }
+      d.metas.push(lim);
+    }
+  }
+  if(!['duracao','renda'].includes(d.modo)) d.modo = 'duracao';
+  if(!['direto','isento','comecotas'].includes(d.envelope)) d.envelope = 'direto';
+  return {ok:true, dados:d};
+}
+
+function exportar(){
+  const blob = new Blob([JSON.stringify(S, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'meu-plano.json';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+  statusDados('Arquivo gerado. Ele é a cópia de confiança dos seus números — o navegador pode limpar o armazenamento a qualquer momento.');
+}
+
+/* ---------- tema ---------- */
+function aplicarTema(t){
+  if(t === 'auto') document.documentElement.removeAttribute('data-tema');
+  else document.documentElement.setAttribute('data-tema', t);
+  document.querySelectorAll('[data-tema-btn]').forEach(b =>
+    b.setAttribute('aria-pressed', b.dataset.temaBtn === t ? 'true' : 'false'));
+  try { localStorage.setItem('simap:v1:tema', t); } catch(_){}
+}
+
+/* ---------- card sticky: WCAG 2.4.11 ---------- */
+function medirSticky(){
+  const r = document.getElementById('resultado');
+  document.documentElement.style.setProperty('--sticky-h', Math.ceil(r.getBoundingClientRect().height) + 'px');
+}
+
+/* ---------- eventos ---------- */
+function ligarEventos(){
+  document.getElementById('dlgCorpo').innerHTML = CORPO_FOLHA;
+
+  document.addEventListener('click', ev => {
+    const t = ev.target.closest('button');
+    if(!t) return;
+
+    if(t.dataset.temaBtn) return aplicarTema(t.dataset.temaBtn);
+
+    if(t.dataset.modo){
+      S.modo = t.dataset.modo;
+      document.querySelectorAll('[data-modo]').forEach(b => {
+        const on = b.dataset.modo === S.modo;
+        b.setAttribute('aria-pressed', on?'true':'false'); b.classList.toggle('on', on);
+      });
+      document.getElementById('ajudaModo').textContent = S.modo === 'duracao'
+        ? 'Você diz quanto quer gastar por mês e eu digo até que idade o dinheiro dura.'
+        : 'Você diz até que idade quer que dure e eu digo quanto dá para gastar por mês. O campo de gasto discricionário vira resultado.';
+      document.querySelectorAll('[data-campo="gastoDiscricionario"] input').forEach(i => i.disabled = S.modo === 'renda');
+      recalcular(); anunciar(); return;
+    }
+
+    if('estresse' in t.dataset){
+      estresse = t.dataset.estresse || null;
+      if(estresse === '') estresse = null;
+      recalcular(); anunciar(); return;
+    }
+
+    if(t.dataset.atalho) return novaMeta(ATALHOS[t.dataset.atalho]);
+    if(t.id === 'btnNovaMeta') return novaMeta();
+    if(t.dataset.editar != null) return abrirFolha(S.metas[+t.dataset.editar], +t.dataset.editar);
+    if(t.dataset.alternar != null){
+      const i = +t.dataset.alternar;
+      S.metas[i].ativa = !S.metas[i].ativa;
+      recalcular(); anunciar(); return;
+    }
+    if(t.dataset.chip){
+      rascunho[t.dataset.chip] = t.dataset.valor;
+      pintarChips(t.dataset.chip, t.dataset.valor);
+      visFolha(); return;
+    }
+    if(t.id === 'btnSalvarMeta')    return salvarFolha();
+    if(t.id === 'btnCancelarMeta'){ document.getElementById('dlgMeta').close(); rascunho = null; return; }
+    if(t.id === 'btnExcluir')       return excluirMeta();
+    if(t.id === 'btnDesfazer'){
+      if(desfazer){ S.metas.splice(desfazer.i, 0, desfazer.meta); desfazer = null; recalcular(); }
+      document.getElementById('barraDesfazer').hidden = true; return;
+    }
+    if(t.id === 'btnSalvar')   return salvar();
+    if(t.id === 'btnApagar')   return apagar();
+    if(t.id === 'btnExportar') return exportar();
+    if(t.id === 'btnImportar') return document.getElementById('arqImport').click();
+    if(t.id === 'btnExemplo'){
+      S = structuredClone(EXEMPLO); estresse = null;
+      escreveTudo(); recalcular(); anunciar();
+      statusDados('De volta aos valores de exemplo.'); return;
+    }
+  });
+
+  // máscara de moeda do diálogo
+  document.getElementById('dlgCorpo').addEventListener('input', ev => {
+    if(ev.target.id === 'mValor'){
+      const dig = ev.target.value.replace(/\D/g,'').slice(0,9);
+      ev.target.value = dig === '' ? '' : fNum.format(parseInt(dig,10));
+      ev.target.setSelectionRange(ev.target.value.length, ev.target.value.length);
+    }
+    if(ev.target.id === 'mRegra') visFolha();
+  });
+  document.getElementById('dlgCorpo').addEventListener('change', ev => { if(ev.target.id==='mRegra') visFolha(); });
+  document.getElementById('dlgMeta').addEventListener('close', () => { rascunho = null; });
+
+  document.getElementById('arqImport').addEventListener('change', async ev => {
+    const f = ev.target.files && ev.target.files[0];
+    if(!f) return;
+    const r = validar(await f.text());
+    ev.target.value = '';
+    if(!r.ok){ statusDados('Não importei: ' + r.erro + '. Seus dados atuais continuam como estavam.'); return; }
+    S = r.dados; estresse = null;
+    escreveTudo(); recalcular(); anunciar();
+    statusDados('Importado.');
+  });
+
+  document.getElementById('detPremissas').addEventListener('toggle', medirSticky);
+  new ResizeObserver(medirSticky).observe(document.getElementById('resultado'));
+  const box = document.querySelector('.graf-box');
+  new ResizeObserver(() => {
+    const W = Math.round(box.clientWidth);
+    if(W !== ultimoW && ultimo) desenharGrafico();      // guarda contra o laço de notificações
+  }).observe(box);
+  addEventListener('beforeprint', () => { if(ultimo) desenharGrafico(); });
+}
+
+/* =========================================================================
+   AUTOTESTES  (?teste=1)
+   ========================================================================= */
+function autotestes(){
+  const T = [];
+  const ok = (nome, cond, detalhe='') => T.push({nome, passou: !!cond, detalhe});
+  const E = (o={}) => paraMotor(Object.assign(structuredClone(EXEMPLO), o));
+  const limpo = (o={}) => paraMotor(Object.assign(structuredClone(EXEMPLO), {
+    metas:[], inssValor:0, saudeMensalidade:0, aporteExtraDezembro:0, aliqIR:0, envelope:'isento',
+    custodia:0, taxaAdm:0, prudencia:0, reservaValor:0, quedaTaxaDecumulacao:0,
+    gastoEssencial:0, gastoDiscricionario:0, irpfIsencao:0
+  }, o));
+
+  // 1-3. loop × fórmula fechada MENSAL (anual falharia por construção: −1,8% a −2,7%)
+  for(const g of [0, 0.02, 0.0504]){
+    const e = limpo({crescimentoAporteReal:g, idadeAtual:35, idadeAposentadoria:65, idadeHorizonte:66});
+    const r = simular(e);
+    const rm = mensal(r.rA), gm = mensal(g), N = r.mAposent;
+    const esperado = e.patrimonio*Math.pow(1+rm,N) + (Math.abs(rm-gm) < 1e-12
+      ? e.aporteMensal*N*Math.pow(1+rm,N-1)
+      : e.aporteMensal*(Math.pow(1+rm,N)-Math.pow(1+gm,N))/(rm-gm));
+    const err = Math.abs(r.patrimonioNaAposentadoria/esperado - 1);
+    ok(`Loop × fórmula fechada mensal, aporte +${(g*100).toFixed(2)}% a.a.`, err < 1e-9,
+       `erro relativo ${err.toExponential(2)}`);
+  }
+  // 4. identidade de anuidade na decumulação
+  {
+    const W = 5000, n = 360;
+    const e = limpo({idadeAtual:65, idadeAposentadoria:65, idadeHorizonte:95, aporteMensal:0,
+                     gastoEssencial:W, fracaoBaseInicial:1});
+    const rm = mensal(cascata(e).realCrescimento - 0);
+    const B0 = W*(1-Math.pow(1+rm,-n))/rm;
+    const r = simular({...e, patrimonio:B0});
+    ok('Decumulação zera exatamente no horizonte (anuidade)', Math.abs(r.saldoFinal) < 1,
+       `saldo final ${r.saldoFinal.toFixed(2)}`);
+  }
+  // 5. retorno zero = soma simples
+  {
+    const e = limpo({ipca:0, spread:0, crescimentoAporteReal:0, idadeAtual:35, idadeAposentadoria:36,
+                     patrimonio:10000, aporteMensal:1000});
+    const r = simular(e);
+    ok('Retorno 0% = soma simples', Math.abs(r.patrimonioNaAposentadoria - 22000) < 0.01,
+       brl(r.patrimonioNaAposentadoria));
+  }
+  // 6. aporte zero = juros compostos puros
+  {
+    const e = limpo({aporteMensal:0, idadeAtual:35, idadeAposentadoria:45});
+    const r = simular(e);
+    const esp = e.patrimonio*Math.pow(1+r.rA,10);
+    ok('Aporte 0 = juros compostos puros', Math.abs(r.patrimonioNaAposentadoria/esp - 1) < 1e-9, brl(esp));
+  }
+  // 7. patrimônio inicial zero
+  {
+    const r = simular(limpo({patrimonio:0, idadeAtual:35, idadeAposentadoria:65, idadeHorizonte:66}));
+    ok('Patrimônio inicial 0 não quebra', isFinite(r.patrimonioNaAposentadoria) && r.patrimonioNaAposentadoria > 0,
+       brl(r.patrimonioNaAposentadoria));
+  }
+  // 8. perpetuidade → sentinela, sem divisão por zero nem laço infinito
+  {
+    const e = limpo({patrimonio:5_000_000, aporteMensal:0, idadeAtual:65, idadeAposentadoria:65,
+                     idadeHorizonte:115, gastoEssencial:1000});
+    const r = simular(e);
+    const g = resolverGasto(e);
+    ok('Perpetuidade: não esgota e o inversor devolve número ou sentinela',
+       r.idadeEsgota === null && (g === null || isFinite(g)), g === null ? 'sentinela' : brl(g));
+  }
+  // 9. aposentar hoje
+  {
+    const r = simular(E({idadeAposentadoria: EXEMPLO.idadeAtual, metas:[]}));
+    ok('Aposentadoria == idade atual', isFinite(r.saldoFinal) && !Number.isNaN(r.saldoFinal),
+       r.idadeEsgota ? `esgota aos ${r.idadeEsgota.toFixed(1)}` : 'não esgota');
+  }
+  // 10. horizonte antes da aposentadoria é corrigido, não vira NaN
+  {
+    const salvo = {a:S.idadeAposentadoria, h:S.idadeHorizonte};
+    S.idadeAposentadoria = 70; S.idadeHorizonte = 60; coerirIdades();
+    const bom = S.idadeHorizonte > S.idadeAposentadoria;
+    const r = simular(paraMotor(S));
+    S.idadeAposentadoria = salvo.a; S.idadeHorizonte = salvo.h; coerirIdades();
+    ok('Horizonte < aposentadoria é coagido, não vira NaN', bom && isFinite(r.saldoFinal),
+       `horizonte coagido para ${S.idadeAposentadoria+1}+`);
+  }
+  // 11. meta impagável: insuficiência dispara e o saldo nunca fica negativo
+  {
+    const e = E({patrimonio:10000, aporteMensal:100, metas:[{ativa:true,nome:'Impossível',camada:'sonho',
+      tipo:'pontual',valorHoje:5_000_000,idadeAlvo:EXEMPLO.idadeAtual+1,spreadReal:0,
+      aoFaltarDinheiro:'adiar',adiamentoMaximoMeses:60}]});
+    const r = simular(e);
+    let minimo = Infinity; for(let i=0;i<=r.N;i++) minimo = Math.min(minimo, r.serie[i]);
+    ok('Meta impagável: insuficiência dispara e o saldo nunca fica negativo',
+       r.insuficiencias > 0 && minimo >= -1e-6, `${r.insuficiencias} insuficiências, mínimo ${brl(minimo)}`);
+  }
+  // 12. invariantes da cascata
+  {
+    const e = E(), r = simular(e), c = alocacaoEmCascata(e, r);
+    const faixa = c.passivos.every(p => p.fr >= -1e-9 && p.fr <= 1+1e-9);
+    const soma = Math.abs(c.somaAlocado - (c.somaPv - c.passivos.reduce((s,p)=>s+(p.pv-p.alocado),0))) < 1;
+    ok('Cascata: 0 ≤ FR ≤ 1 para toda meta e as somas fecham', faixa && soma,
+       `FR total ${Math.round(c.frTotal*100)}%, sobra ${brl(c.sobra)}`);
+  }
+  // 13. come-cotas < direto ≤ isento
+  {
+    const b = {metas:[], idadeAtual:35, idadeAposentadoria:65, idadeHorizonte:66, aliqIR:0.15};
+    const dir = simular(E({...b, envelope:'direto'})).patrimonioLiquidoNaAposentadoria;
+    const ise = simular(E({...b, envelope:'isento'})).patrimonioLiquidoNaAposentadoria;
+    const cc  = simular(E({...b, envelope:'comecotas'})).patrimonioLiquidoNaAposentadoria;
+    ok('Come-cotas < título direto ≤ isento', cc < dir - 1 && dir <= ise + 1,
+       `${brlMil(cc)} < ${brlMil(dir)} ≤ ${brlMil(ise)} — o come-cotas custa ${pct(1-cc/ise)}`);
+  }
+  // 14. JSON malformado é rejeitado e o bom é aceito
+  {
+    const mau = ['{','[]','{"v":2}','{"v":1,"idadeAtual":"trinta"}','{"v":1,"metas":"nenhuma"}',
+                 '{"v":1,"metas":[{"camada":"urgente","tipo":"pontual","valorHoje":1,"idadeAlvo":40}]}'];
+    const todosMaus = mau.every(t => !validar(t).ok);
+    const bom = validar(JSON.stringify(EXEMPLO)).ok;
+    ok('Import: JSON malformado rejeitado, válido aceito', todosMaus && bom,
+       `${mau.length} formatos ruins recusados`);
+  }
+  // 15. monotonicidade da idade de aposentadoria (a rampa de transição não cria degrau)
+  {
+    let viol = 0, ant = -Infinity;
+    for(let i = 55*12; i <= 70*12; i += 1){
+      const r = simular(E({idadeAposentadoria: i/12, metas:[], idadeHorizonte:100}));
+      const v = r.saldoFinal;
+      if(v < ant - Math.max(1, Math.abs(ant)*1e-6)) viol++;
+      ant = v;
+    }
+    ok('Saldo final é monotônico na idade de aposentadoria', viol === 0, `${viol} degraus em 181 passos mensais`);
+  }
+  // 16. o declínio do discricionário não toca a linha de saúde
+  {
+    const e = E({metas:[], inssValor:0, gastoDiscricionario:2000, declinioDiscricionario:0.01,
+                 saudeMensalidade:800, idadeAposentadoria:65, idadeHorizonte:95});
+    const semDecl = simular({...e, declinioDiscricionario:0});
+    const comDecl = simular(e);
+    const s = paraMotor(EXEMPLO).saude;
+    const sobe = mensalidadeSaude(95, s, EXEMPLO.idadeAtual) > mensalidadeSaude(65, s, EXEMPLO.idadeAtual);
+    ok('Declínio do gasto não cancela a linha de saúde',
+       comDecl.saldoFinal > semDecl.saldoFinal && sobe,
+       `saúde aos 65: ${brl(mensalidadeSaude(65,s,EXEMPLO.idadeAtual))} → aos 95: ${brl(mensalidadeSaude(95,s,EXEMPLO.idadeAtual))}`);
+  }
+
+  return T;
+}
+
+function mostrarTestes(){
+  const T = autotestes();
+  const n = T.filter(t=>t.passou).length;
+  const el = document.getElementById('painelTeste');
+  el.hidden = false;
+  document.getElementById('app').hidden = true;
+  el.innerHTML = `<h1 style="font-family:ui-sans-serif,system-ui">Autotestes — ${n}/${T.length}</h1>` +
+    T.map((t,i)=>`<div style="padding:6px 0;border-bottom:1px solid #8884">
+      <strong style="color:${t.passou?'#0F766E':'#B91C1C'}">${t.passou?'passou':'REPROVOU'}</strong>
+      &nbsp;${i+1}. ${esc(t.nome)}${t.detalhe?`<br><span style="opacity:.7">${esc(t.detalhe)}</span>`:''}</div>`).join('') +
+    `<p style="margin-top:18px"><a href="?">← voltar ao simulador</a></p>`;
+  return n + '/' + T.length;
+}
+
+/* =========================================================================
+   BOOT
+   ========================================================================= */
+(function(){
+  try { aplicarTema(localStorage.getItem('simap:v1:tema') || 'auto'); } catch(_) { aplicarTema('auto'); }
+  montarCampos();
+  ligarEventos();
+  carregarSalvo();
+  coerirIdades();
+  escreveTudo();
+  document.querySelectorAll('[data-modo]').forEach(b => {
+    const on = b.dataset.modo === S.modo;
+    b.setAttribute('aria-pressed', on?'true':'false'); b.classList.toggle('on', on);
+  });
+  if(location.protocol === 'file:') document.getElementById('avisoFile').hidden = false;
+  if(!temStorage) statusDados('Este navegador não permite salvar nesta página. Use Exportar JSON.');
+
+  const params = new URLSearchParams(location.search);
+  if(params.get('teste') === '1'){ document.getElementById('linkTeste').textContent = mostrarTestes(); return; }
+
+  recalcular();
+  anunciar();
+  medirSticky();
+  // o selo do rodapé roda os testes de verdade: num Artifact ninguém abre o console
+  const T = autotestes();
+  document.getElementById('linkTeste').textContent =
+    `autotestes ${T.filter(t=>t.passou).length}/${T.length}`;
+
+  clearTimeout(tDetalhe); tDetalhe = setTimeout(detalharMetas, 160);
+})();
+
+</script>
+</body>
+</html>
