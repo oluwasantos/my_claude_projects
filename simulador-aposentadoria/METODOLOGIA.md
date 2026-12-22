@@ -5,11 +5,28 @@ de uma calculadora que mostra um número e esconde de onde ele veio.
 
 Legenda de confiança: ✅ confirmado · ⚠️ estimativa · ❓ não achei fonte
 
-> **Limitação declarada antes de tudo.** A rede do ambiente em que isto foi construído bloqueou
-> quase todas as fontes primárias — `bcb.gov.br`, `ibge.gov.br`, `gov.br/receitafederal`,
-> `investnews.com.br`, `w3.org`, `kitces.com`, `soa.org` não resolveram. A pesquisa veio de
-> resumos de busca e de fontes secundárias. Onde isso importa, o item está marcado ⚠️ ou ❓.
-> O relatório completo, com ~200 citações, está em [`pesquisa.md`](pesquisa.md).
+> **Nota sobre as fontes.** A primeira versão foi construída sem acesso de rede: as fontes
+> primárias estavam bloqueadas e a pesquisa veio de resumos de busca. Cinco números ficaram
+> ⚠️/❓ e uma seção inteira (a 10, a forense contra a referência) foi escrita por dedução — e
+> estava errada. A rede foi liberada depois, e **os números abaixo foram conferidos na fonte
+> primária**, com a data em que foram lidos:
+>
+> | O quê | Fonte primária | Valor | Lido em |
+> |---|---|---|---|
+> | IPCA 12 meses | Banco Central, série SGS 13522 | 4,82% (nov/2026) | 22/dez/2026 |
+> | IPCA esperado | Focus/BCB, API Olinda | 4,18% em 24 meses · 3,95% para 2030 | 18/dez/2026 |
+> | Juro real contratado | Tesouro Transparente, arquivo oficial de taxas | IPCA+ 2055 a 7,18% | 21/dez/2026 |
+> | Selic meta | Banco Central, série SGS 432 | 13,75% | 22/dez/2026 |
+> | Salário mínimo / piso do INSS | Banco Central, série SGS 1619 | R$ 1.621,00 | dez/2026 |
+> | Teto do INSS | Portaria Interministerial MPS/MF nº 13, de 9/1/2026 | R$ 8.475,55 | 22/dez/2026 |
+> | Tabela do IRPF | Receita Federal, incidência mensal | 4 faixas + Lei 15.270/2025 | atualizada em 27/4/2026 |
+> | Longevidade | IBGE, Tábuas Completas de Mortalidade 2024 | e(65) = 17,2 / 20,1 anos | 22/dez/2026 |
+> | Reajuste de plano de saúde | ANS, índice IRPI 2026 | teto de 5,11% (individual) | 22/dez/2026 |
+> | Motor da referência | bundle `app.min.js` da própria página | lido e transcrito | 22/dez/2026 |
+>
+> O que **continua** sem fonte primária está marcado ❓ no texto: o salto da faixa dos 59 anos,
+> a inflação médica do plano coletivo, o custo típico das metas de vida e os números do EBRI,
+> que são americanos. O relatório completo, com ~200 citações, está em [`pesquisa.md`](pesquisa.md).
 
 ---
 
@@ -26,10 +43,8 @@ r_m = (1 + r_a)^(1/12) − 1          ✅ juro composto efetivo
 ```
 
 **Nunca `r_a / 12`.** A diferença não é acadêmica: a referência que motivou esta ferramenta usa
-`r/12` e, no mesmo caso, projeta **10,1% a mais** que a convenção correta — ou, do outro lado
-da razão, a conta correta dá **9,2% menos** que a dela (seção 10). É o mesmo fato em duas
-bases; a seção 10 mostra as duas, porque confundi-las é exatamente o erro que esta
-ferramenta critica.
+`(1+r)^(1/12)−1`, a mesma convenção daqui — conferido no código dela (seção 10). Onde ela
+erra é no imposto, não na capitalização.
 
 Deflação pela relação de Fisher, nunca subtração:
 
@@ -38,7 +53,8 @@ r_real = (1 + r_nominal) / (1 + IPCA) − 1       ✅
 ```
 
 Com nominal 11,86% e IPCA 4,5%, Fisher dá 7,04% e a subtração dá 7,36% — 0,32 p.p. que em
-30 anos viram cerca de 9% de patrimônio.
+30 anos viram cerca de 9% de patrimônio. (A referência também usa Fisher; esse não é o
+ponto em que ela erra.)
 
 ---
 
@@ -53,7 +69,7 @@ Aqui os inputs primários são:
 | # | Input | Padrão | Procedência |
 |---|---|---|---|
 | 1 | IPCA esperado | 4,50% | Teto da meta contínua do BC ✅. Realizado 12m em nov/2026: 4,82% ⚠️ (fonte secundária) |
-| 2 | Juro real contratado (IPCA + X) | 7,25% | NTN-B 2055, leilão de 1/dez/2026 ⚠️ |
+| 2 | Juro real contratado (IPCA + X) | 7,18% | Tesouro IPCA+ 2055, taxa de compra de 21/dez/2026 ✅ |
 | 3 | Custódia | 0,20% | Tarifa de custódia da B3 ✅. **Não é taxa de administração** — são campos separados |
 | 4 | Taxa de administração | 0% | 0% no Tesouro direto. Média da previdência aberta: 1,2% ⚠️ |
 | 5 | Prêmio de prudência | 2,00 p.p. | **Juízo, não conta.** Ver abaixo |
@@ -72,9 +88,16 @@ desconto de juízo, não um custo. Com os padrões, ele vale **2,00 p.p.** — d
 da custódia. Deixá-lo escondido dentro de um "4,0% real líquido" seria esconder a premissa
 mais pesada da ferramenta. Por que ele existe:
 
-- O juro real brasileiro está em terreno contracionista e a curva real está **invertida**
-  (2029 a 7,20%, 2055 a 7,25% ⚠️): o mercado precifica queda.
-- Travar IPCA+7,25% por 30 anos exige comprar título longo **e carregar até o vencimento**.
+- O juro real brasileiro está em terreno contracionista, com a Selic meta em 13,75% ✅ e o
+  Focus projetando 10,0–10,5% para 2029–2031 ✅: o mercado precifica queda.
+- A curva real **não está invertida** — isso estava errado aqui e foi corrigido com o arquivo
+  oficial do Tesouro (base 21/dez/2026). Ela está **corcunda**: 2029 a 7,05%, pico em 2032 e
+  2035 a 7,47%, e a ponta longa de volta a 7,18% (2045, 2050 e 2055). O vértice curto é o
+  **mais baixo** da curva, não o mais alto.
+- Travar IPCA+7,18% por 30 anos exige comprar título longo **e carregar até o vencimento** —
+  e, para travar de verdade, um título **sem juros semestrais**. O 2055 só existe com cupom;
+  cada semestre pago tem de ser reinvestido a uma taxa que ninguém conhece hoje. O mais longo
+  sem cupom é o 2050, também a 7,18%.
   Quem vende antes está sujeito a marcação a mercado.
 - Zere o campo para ver o mundo em que o IPCA+7% dura para sempre. A ferramenta deixa.
 
@@ -265,17 +288,30 @@ A ferramenta pede **o valor que o Meu INSS projeta**, não a regra. Ninguém con
 "60% da média de todas as contribuições desde julho de 1994", e exibir essa fórmula como campo
 produziria lixo com cara de precisão.
 
-- **Teto:** R$ 8.475,55 em 2026 ⚠️ (dez/2026; os valores de 2027 saem em janeiro). Quem ganha
-  acima do teto tem taxa de reposição muito menor — é o erro mais caro de quem tem renda
+- **Teto:** R$ 8.475,55 ✅ — Portaria Interministerial MPS/MF nº 13, de 9/1/2026, reajuste de
+  3,9% pelo INPC sobre os R$ 8.157,41 de 2025. O piso é R$ 1.621,00 ✅, igual ao salário mínimo
+  (confirmado também na série 1619 do Banco Central). Os valores de 2027 saem em janeiro. Quem
+  ganha acima do teto tem taxa de reposição muito menor — é o erro mais caro de quem tem renda
   média-alta, e por isso há um aviso fixo na tela.
 - **Regras de transição:** quem já contribuía antes de 13/11/2019 **não cai na regra
   permanente 65/62**. Em 2026: idade progressiva 64 anos e 6 meses (homens) / 59 e 6
   (mulheres); pontos 103/93 ⚠️. O campo de idade de início aceita qualquer valor por isso.
 - **Correção:** benefícios acima do piso são corrigidos pelo **INPC, não pelo IPCA** ⚠️. Daí
   o parâmetro de deriva real (padrão 0,0%).
-- **IRPF sobre o benefício:** incide. No teto cai na faixa de 27,5% ✅. A isenção até
-  R$ 5.000/mês da Lei 15.270/2025 ⚠️ está num campo editável, com data-stamp, porque para um
-  alvo de renda de R$ 5.000 ela é justamente determinante.
+- **IRPF sobre o benefício:** incide, e a primeira versão modelava isso errado. Não é "isento
+  até R$ 5.000, 27,5% acima". A tabela da Receita Federal vigente desde jan/2026 ✅ tem quatro
+  alíquotas com parcela a deduzir, desconto simplificado de R$ 607,20, **parcela isenta de
+  proventos de R$ 1.903,98 para quem tem 65 anos ou mais** — que o modelo antigo ignorava — e a
+  tabela de redução da Lei 15.270/2025, em que a redução **decresce linearmente** entre
+  R$ 5.000 e R$ 7.350 em vez de desligar de uma vez.
+
+  A implementação está conferida contra a própria Receita nos dois extremos: a R$ 5.000 de
+  rendimento tributável o imposto calculado dá **R$ 312,89**, exatamente a redução que a tabela
+  publica para zerar a conta; a R$ 7.350 a fórmula `978,62 − 0,133145 × 7.350` dá 0,004, zerando.
+
+  O efeito prático é grande justamente na faixa de quem planeja: no teto do INSS, R$ 8.475,55
+  com 65 anos, o IRPF é de **R$ 627,82**. O modelo de degrau cobrava R$ 955,78 — **52% a mais**,
+  e no lugar errado da escala.
 - **Haircut de reforma:** 0–100% do benefício projetado. Não é previsão; é cenário.
 
 ### Plano de saúde — 3 parâmetros, não 10 faixas ❓
@@ -290,7 +326,15 @@ Então, três parâmetros:
 |---|---|---|
 | Mensalidade de hoje | — | você sabe ✅ |
 | Salto na faixa dos 59 anos | 2,0× | ❓ O **único** ponto de dado localizado é de uma autogestão paulista (2008–2015): de R$ 3.988 para R$ 8.036, pouco mais que o dobro. Não há média nacional |
-| Inflação médica depois dos 60 | 3,0% acima do IPCA | ❓ não encontrei série oficial recente de VCMH |
+| Inflação médica depois dos 60 | 3,0% acima do IPCA | ⚠️ **escolha**, agora com âncora oficial (abaixo) |
+
+Sobre a inflação médica: a ANS autorizou, para aniversários entre maio/2026 e abril/2027, um
+teto de **5,11%** nos planos **individuais e familiares** ✅ — calculado com IVDA de 5,34% e
+IPCA expurgado de 4,18%, o que embute cerca de **0,9% real** na fórmula da própria agência. É
+o menor índice desde 2000, com exceção de 2021. Mas esse teto **só vale para plano individual**;
+o coletivo empresarial e por adesão, que é a maior parte do mercado, não tem teto nenhum ❓ e
+sobe mais. O padrão de 3,0% é prudência para a fase em que você provavelmente não terá mais
+plano de empresa, não uma projeção — e está no campo, editável, com os dois números à vista.
 
 Regra estrutural: até os 59 o custo sobe por degraus de faixa etária (RN 63) ✅; **a partir
 dos 60 o reajuste por idade é proibido** (Estatuto do Idoso) ✅ e sobra a inflação médica.
@@ -338,7 +382,8 @@ de uma vez e o controle de idade responderia de forma não-monotônica (teste 15
 não há degrau).
 
 A justificativa é **risco de sequência e de reinvestimento**, não a inclinação da curva: a
-curva real brasileira está invertida hoje, prazos curtos rendem *mais*.
+curva real brasileira não é inclinada para cima no trecho que importa: o vértice 2029 paga
+7,05% e a ponta longa paga 7,18%, com o pico de 7,47% no meio (2032/2035).
 
 ### Guardrails em reais ✅
 
@@ -423,33 +468,73 @@ taxa efetiva = (1 + r_acumulação) × razão^(1/anos) − 1
 
 ---
 
-## 10. Forense contra a referência (não é teste de regressão)
+## 10. Forense contra a referência — refeita com o código dela na mão
 
-O simulador que motivou este projeto exibe, para idade 37, aplicação inicial R$ 50.000,
-aporte R$ 799, aposentadoria aos 65 e gasto de R$ 5.000:
+**Esta seção estava errada na primeira versão.** Eu a escrevi sem acesso de rede, deduzindo o
+motor da referência a partir de um screenshot, e concluí três coisas que o código dela desmente:
+que ela usava `r/12`, que errava ~9% para cima, e que não havia replicação possível. Baixei o
+bundle (`app.min.js`) e li o motor. O que segue é o que ele faz.
 
-> *"você terá acumulado R$ 581.918,76, suficientes para uma renda mensal de R$ 5.000,00 até
-> você chegar aos 77."*
+### O motor da referência, transcrito
 
-Tentei reproduzir. Resultados, com IPCA 5%:
+```js
+// taxa real anual
+X = ({rentabilidadeAnual: n, inflacaoAnual: o, aliquotaIr: i}) =>
+      (1 + n*(1 - i)) / (1 + o) - 1;
 
-| Convenção | Patrimônio aos 65 |
-|---|---|
-| Juro real efetivo (o que esta ferramenta faz) | R$ 734.959,51 |
-| Nominal efetivo, deflacionado no fim | R$ 526.977,11 |
-| **Nominal com `r/12`, deflacionado por 1,05²⁸** | **R$ 580.438,21** |
+// taxa mensal
+f = Math.pow(1 + X, 1/12) - 1;
 
-A terceira linha fica 0,25% abaixo do número exibido; o valor exato exigiria aporte de
-**R$ 802,17**, não R$ 799. Ou seja: **a replicação não existe** — por isso isto é forense e
-não teste. Mas a convenção é identificável, e sob juro efetivo correto o mesmo caso dá
-**9,2% menos**.
+// acumulação: aporte no fim do mês, reajuste a cada 12 meses
+for (S = 1; S <= meses; S++) { h = Math.max(0, h + h*f) + aporte; }
+```
 
-O R$ 581.918,76 a R$ 5.000/mês reais dura 155 meses, o que leva aos **77,92** anos; a tela
-diz 77. Esse arredondamento é o único ponto em que as duas ferramentas concordam.
+Duas coisas que eu atribuí a ela e são falsas: **ela usa `(1+r)^(1/12)−1`**, a convenção
+correta, e **usa Fisher por divisão**, não subtração. Nesses dois pontos ela está certa.
 
-Este delta — 9,2% para baixo, 10,1% olhando da referência para cá — é o argumento da
-ferramenta inteira. Duas calculadoras com os mesmos dados
-divergem em até 85%, e a diferença quase sempre está em premissas que ninguém mostra.
+### A replicação existe, e fecha ao centavo
+
+Invertendo o motor dela para os valores da tela (37 anos, R$ 50.000, R$ 799/mês, parar aos 65),
+a taxa real implícita é **exatamente 3,5000% a.a.** e o patrimônio sai em **R$ 581.918,76** — o
+número exibido, ao centavo. Não há mistério e não falta aporte nenhum: a tela foi gerada com
+3,5% reais.
+
+### Onde ela realmente erra
+
+Na linha `(1 + n·(1−i))`: o imposto entra como **corte anual sobre o retorno nominal inteiro**,
+cobrado todo ano, inclusive sobre ganho que ninguém realizou. É a premissa que este projeto
+existe para contestar — e agora dá para medir o tamanho dela, com as mesmas entradas e o mesmo
+par (nominal 10,21%, IPCA 5,0%) que reproduz a tela:
+
+| | Patrimônio aos 65 | vs. a referência |
+|---|---|---|
+| **Referência** (IR de 15% a.a. sobre o nominal) | R$ 582.271,87 | — |
+| Este motor — fundo com **come-cotas** semestral, líquido | R$ 579.064,05 | **−0,6%** |
+| Este motor — **Tesouro IPCA+ carregado**, líquido do IR diferido | **R$ 672.617,11** | **+15,5%** |
+| Este motor — **LCI/LCA isenta** | R$ 763.178,17 | +31,1% |
+
+A conclusão é mais interessante do que a que eu tinha escrito: **o modelo da referência é uma
+boa aproximação de um fundo com come-cotas — erra 0,6% — e subestima em 15,5% quem compra
+Tesouro IPCA+ e carrega até o vencimento.** Os R$ 90 mil de diferença são o valor do
+diferimento: 28 anos compondo sobre o retorno cheio, com o imposto pago só no fim.
+
+Ela também não cobra IR nenhum na decumulação — coerente, já que descontou todo ano — e não
+tem metas, INSS nem plano de saúde. O horizonte dela é fixo em 100 anos.
+
+O R$ 581.918,76 a R$ 5.000/mês reais dura 155 meses, o que leva aos **77,92** anos; a tela diz
+77, arredondando para baixo, como esta aqui também faz.
+
+### O que fica de lição
+
+Não é que a referência use convenções erradas de capitalização — não usa. É que **o tratamento
+do imposto é uma premissa escondida que vale 15% do patrimônio**, e ela não aparece em lugar
+nenhum da tela: você digita uma alíquota e não há como saber que ela será cobrada todo ano
+sobre ganho não realizado. É por isso que aqui a cascata do retorno é visível e o IR é cobrado
+na realização.
+
+E fica uma lição sobre esta ferramenta: a primeira versão desta seção foi escrita por dedução,
+com confiança alta e três afirmações falsas. Dedução sobre caixa-preta não é fonte. Está aqui
+com o erro à mostra em vez de apagado.
 
 ---
 
@@ -472,16 +557,33 @@ guardrails em reais.
 
 ---
 
-## 12. Longevidade ⚠️
+## 12. Longevidade ✅
 
-| Fonte | Expectativa aos 65 |
-|---|---|
-| IBGE (população geral) | +18,9 anos ⚠️ |
-| BR-EMS 2021 (população segurada) | +20,5 homens / +24,5 mulheres ⚠️ |
+Agora direto da fonte: **Tábuas Completas de Mortalidade do IBGE, ano de referência 2024**
+(arquivos oficiais `homens.xlsx`, `mulheres.xlsx`, `ambos_os_sexos.xlsx`). O que elas dizem
+para quem chega aos 65:
 
-BR-EMS aos 65 leva a **85,5 anos**, então o horizonte de 95 que vem como padrão é **escolha
-de margem, não derivação** — metade das pessoas vive mais que a média, e o custo de errar
-para baixo é não ter dinheiro aos 90. O campo é editável e a ajuda diz exatamente isto.
+| | Expectativa aos 65 | Vive em média até | Mediana | Vivos aos 85 |
+|---|---|---|---|---|
+| Homens | +17,2 anos | 82,2 | 82,5 | 39,9% |
+| Mulheres | +20,1 anos | 85,1 | 85,6 | 52,7% |
+| Ambos | +18,8 anos | 83,8 | 84,2 | 46,8% |
+
+Dois fatos que a média esconde e que decidem o horizonte:
+
+1. **A mediana é maior que a média** (82,5 contra 82,2 nos homens): planejar pela expectativa
+   de vida deixa mais da metade das pessoas descoberta.
+2. **A tábua do IBGE termina aos 90, e ainda há gente viva lá.** Dos homens que chegam aos 65,
+   **20,5%** estão vivos aos 90; das mulheres, **34,5%** ainda estão vivas aos 89, onde a tábua
+   delas acaba. Um em cada cinco homens e uma em cada três mulheres passa do fim da tábua.
+
+Por isso o horizonte padrão de 95 continua sendo **escolha de margem, não derivação** — mas
+agora é uma escolha com tamanho conhecido: cobre uma cauda que o IBGE nem chega a tabular.
+
+A BR-EMS 2021 (população **segurada**, que vive mais que a geral) dá +20,5 homens / +24,5
+mulheres ⚠️, de fonte secundária. Fica aqui como contraste: quem tem plano de previdência e
+plano de saúde está mais perto dela do que da tábua geral — ou seja, o horizonte de 95 é ainda
+menos exagerado do que a tábua do IBGE sugere.
 
 A ferramenta **não modela** longevidade acima do horizonte escolhido, cuidado de longa duração
 (não há custo mensal brasileiro publicado ❓), viuvez, declínio cognitivo, apoio a familiares,
@@ -510,7 +612,7 @@ patrimônio final. É por isso que taxa de administração é campo separado da 
 ## 14. Autotestes
 
 `?teste=1` renderiza um painel de aprovado/reprovado — não `console.log`, que ninguém abre.
-São **17** casos.
+São **19** casos.
 O rodapé mostra o placar permanentemente, e ele é calculado rodando os testes de verdade a
 cada carregamento.
 
@@ -529,8 +631,10 @@ cada carregamento.
 | 13 | Come-cotas < título direto ≤ isento | Com o custo medido nos seus parâmetros |
 | 14 | Import de JSON | 6 formatos malformados recusados, válido aceito |
 | 15 | Monotonicidade na idade de aposentadoria | 181 passos mensais, zero degraus — a rampa de transição funciona |
-| 16 | O script roda em modo estrito | `this === undefined` num chamado simples |
-| 17 | Declínio do gasto não cancela a saúde | As duas linhas são independentes |
+| 16 | **IRPF bate com a Receita** | A R$ 5.000 o imposto é R$ 312,89 e a redução publicada é exatamente R$ 312,89; a R$ 7.350 a redução zerou; no teto do INSS aos 65 o imposto é R$ 627,82 |
+| 17 | **A transição do IRPF é contínua** | Varre R$ 4.900–7.500 de R$ 10 em R$ 10 e exige que nenhum passo salte mais que R$ 5. Um modelo de degrau saltaria R$ 1.375 |
+| 18 | O script roda em modo estrito | `this === undefined` num chamado simples |
+| 19 | Declínio do gasto não cancela a saúde | As duas linhas são independentes |
 
 ---
 

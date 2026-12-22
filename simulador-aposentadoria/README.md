@@ -41,7 +41,7 @@ Nenhum número financeiro de ninguém entra no repositório.
 
 ### Autotestes
 
-`index.html?teste=1` roda 17 casos e mostra aprovado/reprovado na tela. O rodapé exibe o
+`index.html?teste=1` roda 19 casos e mostra aprovado/reprovado na tela. O rodapé exibe o
 placar em toda visita — ele não é um texto fixo, é o resultado de rodar os testes no
 carregamento.
 
@@ -78,7 +78,9 @@ Sem Monte Carlo nesta versão. O risco de sequência entra pelo teste de estress
 Todo número de contexto está marcado em `METODOLOGIA.md` com ✅ confirmado, ⚠️ estimativa ou
 ❓ não achei fonte. O que mais pesa e está em ⚠️/❓:
 
-- Juro real contratado de 7,25% — NTN-B 2055, leilão de 1/dez/2026, fonte secundária ⚠️
+- Juro real contratado de 7,18% — Tesouro IPCA+ 2055, taxa de compra de 21/dez/2026, arquivo
+  oficial do Tesouro Transparente ✅. A curva está **corcunda**, não invertida: 2029 a 7,05%,
+  pico em 2032/2035 a 7,47%, ponta longa de volta a 7,18%
 - "46% dos aposentados param antes do que planejaram, 76% deles por motivo fora do próprio
   controle" — EBRI 2026, **dado americano** ⚠️. O mesmo instituto publica 60% noutra pesquisa,
   e não há equivalente brasileiro ❓. Aparece na tela como alerta, não como previsão
@@ -86,16 +88,19 @@ Todo número de contexto está marcado em `METODOLOGIA.md` com ✅ confirmado, �
 - Isenção de IRPF de R$ 5.000/mês — Lei 15.270/2025 ⚠️
 - Salto do plano de saúde na faixa dos 59 anos — **um único** ponto de dado, de uma autogestão
   paulista de 2008–2015 ❓
-- Inflação médica acima do IPCA — não encontrei série oficial recente de VCMH ❓
+- Inflação médica do plano **coletivo** — a ANS limita só o individual (5,11% em 2026 ✅, cerca
+  de 0,9% real); o coletivo não tem teto e não há série pública ❓
 - Custo das metas — **não há benchmark brasileiro confiável**, por isso os atalhos abrem com o
   valor em branco ❓
 
-A rede do ambiente em que isto foi construído bloqueou quase todas as fontes primárias
-(`bcb.gov.br`, `ibge.gov.br`, Receita, IBGE). A pesquisa veio de resumos de busca. Antes de
-usar isto para decidir algo grande, confira os cinco números acima na fonte.
+As fontes primárias foram conferidas em 22/dez/2026, depois que a rede do ambiente foi
+liberada: Banco Central (IPCA e Focus), Tesouro Transparente (curva real), Receita Federal
+(IRPF), IBGE (tábua de mortalidade 2024), ANS (reajuste) e a Portaria MPS/MF nº 13 (teto do
+INSS). A tabela com cada valor e a data de leitura está no topo do `METODOLOGIA.md`. O que
+sobrou sem fonte está marcado ❓ e é o que você deve conferir antes de decidir algo grande.
 
 ## Estado
 
 Versão 1, pronta para uso. Feita a partir de uma pesquisa de seis frentes, de um plano
 revisado por dois críticos adversariais (que derrubaram a primeira versão inteira) e de
-17 autotestes que rodam a cada carregamento.
+19 autotestes que rodam a cada carregamento.

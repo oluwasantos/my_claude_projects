@@ -107,6 +107,7 @@ header.topo p{margin:0;color:var(--muted);font-size:.9rem;max-width:62ch}
 
 /* ============================ campos ============================ */
 .campo{margin-bottom:15px}
+.campo-nota .nota{margin:0;padding:11px 13px;background:var(--fundo2);border-radius:9px;border-left:3px solid var(--acento);line-height:1.45}
 .campo>label,.campo .lab{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.88rem;margin-bottom:5px;font-weight:550}
 .campo .ajuda{font-size:.78rem;color:var(--muted);font-weight:400;margin-top:2px;display:block;line-height:1.35}
 .entrada{display:flex;align-items:center;gap:8px}
@@ -477,9 +478,44 @@ function mensalidadeSaude(idade, s, idadeAtual) {
 }
 
 /* ---------- IRPF sobre renda de aposentadoria (INSS/previdência) ---------- */
-function irpfRenda(bruto, cfg) {
-  const base = Math.max(0, bruto - cfg.isencaoMensal);
-  return base * cfg.aliquota;
+/* ---------- IRPF sobre renda de aposentadoria ----------
+   Tabela de incidência mensal da Receita Federal a partir de jan/2026, com o desconto
+   simplificado, a parcela isenta de proventos para quem tem 65+ e a tabela de redução da
+   Lei 15.270/2025. Não é "isento até 5 mil, 27,5% acima": entre R$ 5.000 e R$ 7.350 a
+   redução decresce linearmente, e tratar isso como degrau errava a faixa onde cai
+   justamente quem recebe perto do teto do INSS.
+   Conferido contra a própria Receita: a R$ 5.000 de rendimento tributável o imposto
+   calculado dá R$ 312,89 e a redução é exatamente esse valor — o mesmo R$ 312,89 que a
+   tabela publica. A R$ 7.350 a redução zera (978,62 − 0,133145 × 7.350 = 0,004). */
+const IRPF_2026 = {
+  vigencia: 'jan/2026',
+  faixas: [            // [limite da base, alíquota, parcela a deduzir]
+    [2428.80, 0,     0],
+    [2826.65, 0.075, 182.16],
+    [3751.05, 0.15,  394.16],
+    [4664.68, 0.225, 675.49],
+    [Infinity, 0.275, 908.73]
+  ],
+  simplificado: 607.20,
+  isencao65: 1903.98,
+  reducao: { tetoZero: 5000, tetoFase: 7350, a: 978.62, b: 0.133145 }
+};
+
+function irpfRenda(bruto, idade, cfg) {
+  const t = (cfg && cfg.tabela) || IRPF_2026;
+  if (!(bruto > 0)) return 0;
+  const isento65  = idade >= 65 ? Math.min(bruto, t.isencao65) : 0;
+  const tributavel = Math.max(0, bruto - isento65);
+  const base = Math.max(0, tributavel - t.simplificado);
+  let imposto = 0;
+  for (const [lim, aliq, ded] of t.faixas) {
+    if (base <= lim) { imposto = Math.max(0, base * aliq - ded); break; }
+  }
+  const r = t.reducao;
+  let reducao = 0;
+  if (tributavel <= r.tetoZero)      reducao = imposto;
+  else if (tributavel < r.tetoFase)  reducao = Math.max(0, r.a - r.b * tributavel);
+  return Math.max(0, imposto - reducao);
 }
 
 /* ---------- expansão das metas em eventos datados ----------
@@ -653,7 +689,7 @@ function simular(e, opts = {}) {
       if (e.inss && idade >= e.inss.idadeInicio) {
         inss = e.inss.valorMensal * e.inss.haircut
              * Math.pow(1 + (e.inss.derivaReal || 0), idade - e.inss.idadeInicio);
-        inss -= irpfRenda(inss, e.irpf);
+        inss -= irpfRenda(inss, idade, e.irpf);
       }
 
       const liquidoNecessario = Math.max(0, precisa - inss);
@@ -866,7 +902,7 @@ function alocacaoEmCascata(e, r, taxaDesconto) {
     let inss = 0;
     if (e.inss && idade >= e.inss.idadeInicio) {
       inss = e.inss.valorMensal * e.inss.haircut * Math.pow(1 + (e.inss.derivaReal || 0), idade - e.inss.idadeInicio);
-      inss -= irpfRenda(inss, e.irpf);
+      inss -= irpfRenda(inss, idade, e.irpf);
     }
     pvAposentadoria += pv(Math.max(0, e.gastoEssencial + disc + saude - inss), anos);
   }
@@ -935,8 +971,7 @@ const EXEMPLO = {
   gastoEssencial: 4500, gastoDiscricionario: 1800, declinioDiscricionario: 0.01,
   saudeMensalidade: 700, saudeFatorFaixa: 1.15, saudeDegrau59: 2.0, saudeInflacaoReal: 0.03,
   inssValor: 4000, inssIdade: 65, inssHaircut: 1.0, inssDeriva: 0,
-  irpfIsencao: 5000, irpfAliquota: 0.275,
-  ipca: 0.045, spread: 0.0725, custodia: 0.002, taxaAdm: 0,
+  ipca: 0.045, spread: 0.0718, custodia: 0.002, taxaAdm: 0,
   envelope: 'direto', aliqIR: 0.15, prudencia: 0.020, quedaTaxaDecumulacao: 0.005,
   fracaoBaseInicial: 0.85,
   metas: [
@@ -966,7 +1001,6 @@ function paraMotor(st, over={}){
     saude:{mensalidadeHoje:st.saudeMensalidade, fatorPorFaixa:st.saudeFatorFaixa,
            fatorDegrau59:st.saudeDegrau59, inflacaoMedicaReal:st.saudeInflacaoReal},
     inss:{valorMensal:st.inssValor, idadeInicio:st.inssIdade, haircut:st.inssHaircut, derivaReal:st.inssDeriva},
-    irpf:{isencaoMensal:st.irpfIsencao, aliquota:st.irpfAliquota},
     ipca:st.ipca, spread:st.spread, custodia:st.custodia, taxaAdm:st.taxaAdm,
     prudencia:st.prudencia, aliqIR:st.aliqIR, envelope:st.envelope,
     quedaTaxaDecumulacao:st.quedaTaxaDecumulacao,
@@ -1006,6 +1040,7 @@ const ESC = {
 /* ---------- campos ---------- */
 function campoHTML(c){
   const id='f_'+c.k;
+  if(c.tipo==='nota') return `<div class="campo campo-nota"><p class="nota">${c.texto}</p></div>`;
   const ajuda = c.ajuda ? `<span class="ajuda" id="${id}_a">${c.ajuda}</span>` : '';
   const desc  = c.ajuda ? ` aria-describedby="${id}_a"` : '';
   let ctrl;
@@ -1042,7 +1077,7 @@ const GRUPOS = {
     {k:'idadeAposentadoria',label:'Quero parar de trabalhar aos',tipo:'idade',min:30,max:85,
      ajuda:'Nos EUA, 46% dos aposentados pararam antes do que planejaram, e 76% deles por motivo fora do próprio controle — saúde, demissão, cuidar de alguém (EBRI 2026 ⚠️; o mesmo instituto publica 60% noutra pesquisa, e não há dado brasileiro equivalente). Vale testar o cenário de parar 5 anos antes.'},
     {k:'idadeHorizonte',label:'Planejar até os',tipo:'idade',min:70,max:110,
-     ajuda:'Aos 65, a tábua dos segurados (BR-EMS) projeta mais 20,5 anos para homens e 24,5 para mulheres. 95 é escolha de margem, não cálculo — metade das pessoas vive mais que a média.'},
+     ajuda:'Tábua do IBGE de 2024 ✅: quem chega aos 65 vive em média até 82 (homens) ou 85 (mulheres). Mas a tábua termina aos 90 e 20% dos homens e 34% das mulheres ainda estão vivos lá. 95 é escolha de margem, não cálculo — e cobre uma cauda que o IBGE nem tabula.'},
     {k:'patrimonio',label:'Patrimônio já investido',tipo:'moeda',esc:'dinheiroGrande',
      ajuda:'Só o que está investido para o longo prazo. A reserva de emergência vai no campo abaixo.'},
     {k:'reservaValor',label:'Reserva de emergência',tipo:'moeda',esc:'dinheiroMedio',
@@ -1074,15 +1109,18 @@ const GRUPOS = {
     {k:'saudeDegrau59',label:'Salto na faixa dos 59 anos',tipo:'fator',min:1,max:4,
      ajuda:'O único dado existente é de uma autogestão paulista (2008–2015): de R$ 3.988 para R$ 8.036, pouco mais que o dobro. Não há média nacional publicada.'},
     {k:'saudeInflacaoReal',label:'Inflação médica depois dos 60',tipo:'pct',step:0.5,min:0,max:8,
-     ajuda:'Acima do IPCA. Estimativa: não encontrei série oficial recente de VCMH.'}
+     ajuda:'Acima do IPCA, e é escolha sua, não dado. Âncora oficial: para 2026/27 a ANS autorizou no máximo 5,11% nos planos individuais, com IPCA expurgado de 4,18% na própria fórmula dela — cerca de 0,9% real ✅. Mas esse teto só vale para plano individual; o coletivo empresarial, que é a maioria, não tem teto nenhum e sobe mais ❓. O padrão de 3% é prudência para a fase em que você provavelmente não terá mais plano de empresa.'}
   ],
   grpFgts:[
     {k:'fgts',label:'Saldo do FGTS',tipo:'moeda',esc:'dinheiroMedio',
      ajuda:'Rende 3% + TR, com piso de IPCA desde a decisão do STF na ADI 5090 — ou seja, perto de 0% real. Não entra na carteira; aparece só como custo de oportunidade.'}
   ],
   grpPremissas:[
-    {k:'ipca',label:'IPCA esperado',tipo:'pct',step:0.25,min:0,max:15,proc:'teto da meta do BC'},
-    {k:'spread',label:'Juro real contratado (IPCA + …)',tipo:'pct',step:0.25,min:0,max:15,proc:'NTN-B 2055, leilão 1/dez/2026 ⚠️'},
+    {k:'ipca',label:'IPCA esperado',tipo:'pct',step:0.25,min:0,max:15,proc:'teto da meta do BC ✅',
+     ajuda:'4,5% é o teto da meta contínua (3% ± 1,5). O IPCA acumulado em 12 meses até nov/2026 foi 4,82% ✅ e o Focus de 18/dez/2026 projeta 4,18% para 24 meses à frente e 3,95% para 2030 ✅. Usar o teto da meta é a escolha conservadora: joga contra você na acumulação e a favor na hora de corrigir o gasto.'},
+    {k:'spread',label:'Juro real contratado (IPCA + …)',tipo:'pct',step:0.25,min:0,max:15,
+     proc:'Tesouro IPCA+ 2055, taxa de compra de 21/dez/2026 ✅',
+     ajuda:'Arquivo oficial do Tesouro Transparente, base 21/dez/2026: o IPCA+ 2055 sai a 7,18% e o 2050, que é o mais longo sem cupom, também. A curva está corcunda, não invertida — 2029 a 7,05%, pico em 2032 e 2035 a 7,47%, ponta longa de volta a 7,18%. Só o título sem juros semestrais trava a taxa de verdade: nos com cupom, cada semestre tem de ser reinvestido a uma taxa que ninguém conhece hoje.'},
     {k:'custodia',label:'Custódia',tipo:'pct',step:0.05,min:0,max:2,proc:'tarifa B3'},
     {k:'taxaAdm',label:'Taxa de administração',tipo:'pct',step:0.1,min:0,max:4,
      ajuda:'0% no Tesouro direto. A média da previdência aberta é 1,2% — em 30 anos isso custa cerca de 19% do patrimônio final.'},
@@ -1095,9 +1133,13 @@ const GRUPOS = {
     {k:'aliqIR',label:'Alíquota de IR',tipo:'pctSimples',step:0.5,min:0,max:50,proc:'tabela regressiva acima de 720 dias',
      ajuda:'A MP 1.303/2025, que criaria alíquota única de 17,5%, foi rejeitada na Câmara por 251 a 193. Em 2026 vale a tabela regressiva e LCI/LCA seguem isentas.'},
     {k:'quedaTaxaDecumulacao',label:'Queda da taxa na aposentadoria',tipo:'pct',step:0.1,min:0,max:3,
-     ajuda:'Por risco de sequência e de reinvestimento — não pela inclinação da curva, que hoje está invertida. Aplicada em rampa nos 5 anos anteriores.'},
-    {k:'irpfIsencao',label:'Isenção de IRPF na renda mensal',tipo:'moeda',esc:'dinheiroMes',proc:'Lei 15.270/2025 ⚠️'},
-    {k:'irpfAliquota',label:'IRPF acima da isenção',tipo:'pctSimples',step:0.5,min:0,max:30}
+     ajuda:'Por risco de sequência e de reinvestimento, não pela inclinação da curva: em 21/dez/2026 a curva real é corcunda, não invertida — o vértice 2029 paga 7,05% e o pico fica em 2032/2035, a 7,47%. Aplicada em rampa nos 5 anos anteriores.'},
+    {k:'__irpf',tipo:'nota',texto:'<strong>IRPF sobre a renda de aposentadoria:</strong> tabela de '+
+      'incidência mensal da Receita Federal a partir de jan/2026 ✅, com desconto simplificado de '+
+      'R$ 607,20, parcela isenta de proventos de R$ 1.903,98 para quem tem 65 anos ou mais, e a '+
+      'tabela de redução da Lei 15.270/2025 — que não é um degrau: entre R$ 5.000 e R$ 7.350 a '+
+      'redução cai linearmente até zerar. Quem recebe o teto do INSS (R$ 8.475,55) paga R$ 628, '+
+      'não os R$ 956 de um modelo de degrau. Não é editável porque é lei, e muda em janeiro.'}
   ]
 };
 
@@ -2292,7 +2334,36 @@ function autotestes(){
     }
     ok('Saldo final é monotônico na idade de aposentadoria', viol === 0, `${viol} degraus em 181 passos mensais`);
   }
-  // 16b. o arquivo roda em modo estrito (a diretiva do topo do motor vale para o script inteiro)
+  // 16a. a tabela do IRPF bate com os números que a própria Receita publica
+  {
+    const a = irpfRenda(5000, 60, {});                       // redução zera o imposto
+    const b = 5000 - 607.20, imp = b * 0.225 - 675.49;       // ...e o imposto calculado é 312,89
+    const c = irpfRenda(7350, 60, {});                       // fim da faixa: a redução zerou
+    const bruto7350 = (7350 - 607.20) * 0.275 - 908.73;      // imposto cheio da tabela
+    const d = irpfRenda(8475.55, 65, {});                    // teto do INSS, com a isenção dos 65+
+    const e65 = irpfRenda(3000, 65, {});                     // abaixo da isenção de proventos
+    ok('IRPF: tabela da Receita conferida nos dois extremos',
+       Math.abs(a) < 0.01 && Math.abs(imp - 312.89) < 0.01 && e65 === 0 &&
+       Math.abs(c - bruto7350) < 0.02 && Math.abs(d - 627.82) < 0.02,
+       `R$ 5.000 → zero, porque o imposto é R$ ${imp.toFixed(2)} e a Receita publica exatamente ` +
+       `essa redução; R$ 7.350 → R$ ${c.toFixed(2)}, a redução já zerou; ` +
+       `teto do INSS aos 65 → R$ ${d.toFixed(2)} (um modelo de degrau cobraria R$ 955,78)`);
+  }
+
+  // 16b. a redução da Lei 15.270 é contínua, não um degrau
+  {
+    let maiorSalto = 0, ondeSalto = 0;
+    for(let r = 4900; r <= 7500; r += 10){
+      const salto = Math.abs(irpfRenda(r + 10, 60, {}) - irpfRenda(r, 60, {}));
+      if(salto > maiorSalto){ maiorSalto = salto; ondeSalto = r; }
+    }
+    ok('IRPF: a transição 5.000 → 7.350 é contínua, sem degrau',
+       maiorSalto < 5,
+       `maior variação entre R$ 4.900 e R$ 7.500: R$ ${maiorSalto.toFixed(2)} a cada R$ 10 ` +
+       `(perto de R$ ${ondeSalto}). Um modelo de degrau daria R$ 1.375 de salto`);
+  }
+
+  // 16c. o arquivo roda em modo estrito (a diretiva do topo do motor vale para o script inteiro)
   ok('O script roda em modo estrito', (function(){ return this === undefined; })(),
      'em sloppy mode `this` num chamado simples seria o window');
 
